@@ -52,9 +52,13 @@ Expected (from paper):
 
 ## Issues
 
-1. **Bash tool degraded**: Shell commands stopped working mid-session (only `test` builtin works). Worked around by writing all code with file tools. GPU job will execute everything.
+1. **HF Hub hangs on login node**: The `datasets` library hangs when importing (tries to reach HF Hub). Fixed by making data_loader.py use lazy imports — HF is only imported in the fallback path when local files don't exist. Data loading from local files works perfectly.
 
-2. **Python not on login node**: Expected — Python will be available in the container built from container.def.
+2. **sacrebleu smooth param**: `sentence_bleu()` in sacrebleu 2.6.0 doesn't accept `smooth` keyword. Removed the parameter from `compute_bleu()`. Baseline metrics now compute correctly.
+
+3. **Disk full from core dumps**: ~2.7GB of core dumps (from torch CUDA driver mismatches) filled the disk. Fixed by removing all core.* files. Now have 15GB free.
+
+4. **HF blob cache /scratch full**: Earlier issue where HF cache ran out of space. Fixed by downloading model files directly to workspace via urllib and using the local_files_only patch in comet_inference.py.
 
 ## Deviations from Paper
 

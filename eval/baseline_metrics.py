@@ -20,7 +20,6 @@ except ImportError:
 def compute_bleu(
     hypothesis: str,
     reference: str,
-    smooth: bool = False,
 ) -> float:
     """
     Compute sentence-level BLEU score.
@@ -36,7 +35,7 @@ def compute_bleu(
         return 0.0
 
     try:
-        bleu = sacrebleu.sentence_bleu(hypothesis, [reference], smooth=smooth)
+        bleu = sacrebleu.sentence_bleu(hypothesis, [reference])
         return bleu.score
     except Exception:
         return 0.0

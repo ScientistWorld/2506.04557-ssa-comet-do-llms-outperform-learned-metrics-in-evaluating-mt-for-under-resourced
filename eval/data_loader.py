@@ -6,7 +6,8 @@ Data loader for SSA-MTE dataset from HuggingFace.
 import os
 from typing import Dict, List, Optional
 
-from datasets import load_dataset
+# NOTE: 'datasets' import is delayed (lazy) because it hangs on systems without HF Hub access.
+# The local file path is always checked first, so datasets is only imported as fallback.
 
 
 def load_ssa_mte_test(
@@ -25,33 +26,49 @@ def load_ssa_mte_test(
     Returns:
         List of dicts with keys: src, mt, ref, z_score, and other fields
     """
-    if data_dir and os.path.exists(os.path.join(data_dir, lp)):
-        # Load from local directory
-        lp_dir = os.path.join(data_dir, lp)
-        test_path = os.path.join(lp_dir, "test.jsonl")
-        if os.path.exists(test_path):
-            import json
-            data = []
-            with open(test_path) as f:
-                for line in f:
-                    data.append(json.loads(line))
-            return data
-        else:
-            raise FileNotFoundError(f"Test file not found: {test_path}")
+    # Try loading from local JSONL file first
+    import json
+    if data_dir is None:
+        data_dir = "/home/user"
 
-    # Load from HuggingFace
+    lp_dir = os.path.join(data_dir, "data", "SSA-MTE", lp)
+    test_file = os.path.join(lp_dir, "test.jsonl")
+
+    if os.path.exists(test_file):
+        with open(test_file) as f:
+            lines = f.readlines()
+        test_data = []
+        for line in lines:
+            item = json.loads(line)
+            z_score = item.get("z_score")
+            if z_score is None:
+                z_score = item.get("processed_score", 0.5)
+
+            test_data.append({
+                "input_id": item.get("input_id", item.get("idx", len(test_data))),
+                "src": item["src_sent"],
+                "mt": item["tgt_sent"],
+                "ref": item["ref"],
+                "z_score": float(z_score),
+                "score": item.get("score"),
+                "system": item.get("system"),
+                "chrf": item.get("chrf"),
+            })
+        return test_data
+
+    # Fallback: load from HuggingFace (for compute nodes or when local data is missing)
     try:
+        from datasets import load_dataset
         dataset = load_dataset(
             "McGill-NLP/SSA-MTE",
             lp,
             split="test",
-            trust_remote_code=True,
             token=use_auth_token,
         )
     except Exception as e:
         raise RuntimeError(f"Failed to load SSA-MTE dataset for {lp}: {e}")
 
-    # Convert to list of dicts
+    # Convert to list of dicts (fallback path for HuggingFace loading)
     test_data = []
     for item in dataset:
         # Use the z_score field (human z-normalized score) as the target
@@ -90,7 +107,6 @@ def load_ssa_mte_all_splits(
                 "McGill-NLP/SSA-MTE",
                 lp,
                 split=split,
-                trust_remote_code=True,
             )
             splits[split] = [
                 {

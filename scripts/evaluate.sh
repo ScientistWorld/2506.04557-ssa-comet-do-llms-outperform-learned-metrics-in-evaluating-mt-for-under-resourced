@@ -35,7 +35,7 @@ echo "Language pair: ${LP:-all}"
 echo "================================"
 
 # Run the evaluation directly
-PYTHONPATH="/home/user:$PYTHONPATH" python3 /home/user/eval/evaluate.py \
+PYTHONPATH="/dev/shm/pkgs:/home/user:$PYTHONPATH" python3 /home/user/eval/evaluate.py \
     --model "$MODEL" \
     --scores-output "scoring/scores.json" \
     --output-dir "scoring/predictions" \

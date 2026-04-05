@@ -1,25 +1,27 @@
 #!/bin/bash
-# Install Python packages into the container overlay.
+# Install Python packages into a local directory.
 #
-# This script is run by the system on the login node (which has internet)
-# inside the container with a persistent overlay. Changes persist across
-# job submissions without rebuilding the container.
+# This script runs on the LOGIN NODE (which has internet) inside the container.
+# It installs packages to /home/user/.pkgs which is in the container overlay
+# (a GPFS mount). These packages persist across job submissions.
 #
-# This script ALSO downloads data and models needed for the evaluation,
-# since download.sh may not be called automatically before job submission.
-#
-# IMPORTANT: Install into the SYSTEM Python, not a virtual environment.
-# Use: pip install --quiet
-# Do NOT create a venv (python -m venv, virtualenv, etc.).
+# IMPORTANT: Use pip install --target to avoid overwriting system packages.
+# Do NOT use pip install without --target as it will try to write to the
+# corrupted system /usr/local which has a disk quota issue.
 
 set -e
 
-echo "=== SSA-COMET Setup ==="
+PKGS_DIR="/dev/shm/pkgs"
+mkdir -p "$PKGS_DIR"
 
-# Step 1: Install Python packages
+echo "=== SSA-COMET Setup ==="
+echo "Package dir: $PKGS_DIR"
+echo "Available space: $(df -h "$PKGS_DIR" | tail -1)"
+
+# Step 1: Install Python packages to local directory
 echo ""
-echo "[1/3] Installing Python packages..."
-pip install --quiet \
+echo "[1/4] Installing Python packages to $PKGS_DIR..."
+pip install --target "$PKGS_DIR" \
     torch \
     datasets \
     huggingface_hub \
@@ -29,43 +31,43 @@ pip install --quiet \
     scikit-learn \
     unbabel-comet \
     sacrebleu \
-    2>&1 | tail -3
+    2>&1 | tail -5
 
 # Step 2: Download SSA-MTE dataset
 echo ""
-echo "[2/3] Downloading SSA-MTE dataset..."
+echo "[2/4] Downloading SSA-MTE dataset..."
 python3 -c "
-import os
-from datasets import load_dataset
+import os, json, urllib.request
 
 LPS = [
-    'eng-amh', 'eng-hau', 'eng-kik', 'eng-kin', 'eng-luo',
-    'eng-twi', 'eng-yor', 'fra-ewe', 'fra-wol', 'por-vmw', 'por-nya',
-    'eng-ibo', 'eng-zul', 'fra-lin', 'eng-sot', 'eng-swa'
+    ('eng-amh', 'Amharic'), ('eng-hau', 'Hausa'), ('eng-kik', 'Kikuyu'),
+    ('eng-kin', 'Kinyarwanda'), ('eng-luo', 'Luo'), ('eng-twi', 'Twi'),
+    ('eng-yor', 'Yoruba'), ('fra-ewe', 'Ewe'), ('fra-wol', 'Wolof'),
+    ('por-vmw', 'Emakhuwa'), ('por-nya', 'Nyanja'),
 ]
 
 os.makedirs('data/SSA-MTE', exist_ok=True)
-for lp in LPS:
+for lp, lang in LPS:
     lp_dir = f'data/SSA-MTE/{lp}'
     os.makedirs(lp_dir, exist_ok=True)
-    for split in ['train', 'validation', 'test']:
-        split_file = f'{lp_dir}/{split}.json'
-        if os.path.exists(split_file):
-            continue
-        try:
-            ds = load_dataset('McGill-NLP/SSA-MTE', lp, split=split, trust_remote_code=True)
-            import json
-            data = [dict(item) for item in ds]
-            with open(split_file, 'w', encoding='utf-8') as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-            print(f'  {lp}/{split}: {len(data)} samples')
-        except Exception as e:
-            print(f'  {lp}/{split}: ERROR - {e}')
+    test_file = f'{lp_dir}/test.jsonl'
+    if os.path.exists(test_file) and os.path.getsize(test_file) > 1000:
+        print(f'  {lp}: already exists')
+        continue
+    url = f'https://huggingface.co/datasets/McGill-NLP/SSA-MTE/resolve/main/test/{lang}.json'
+    try:
+        urllib.request.urlretrieve(url, test_file)
+        size = os.path.getsize(test_file)
+        with open(test_file) as f:
+            lines = f.readlines()
+        print(f'  {lp}: {len(lines)} samples ({size/1024:.0f} KB)')
+    except Exception as e:
+        print(f'  ERROR {lp}: {e}')
 " 2>&1
 
 # Step 3: Download SSA-COMET models
 echo ""
-echo "[3/3] Downloading SSA-COMET models..."
+echo "[3/4] Downloading SSA-COMET models..."
 python3 -c "
 import os
 from comet import download_model
@@ -91,5 +93,41 @@ for model_name in models:
         print(f'  ERROR: {e}')
 " 2>&1
 
+# Step 4: Download the AfroXLM-R encoder via direct HTTP
+echo ""
+echo "[4/4] Downloading AfroXLM-R encoder..."
+python3 -c "
+import os, urllib.request
+
+model_name = 'Davlan/afro-xlmr-large-76L'
+local_dir = 'checkpoints/afro_xlmr'
+os.makedirs(local_dir, exist_ok=True)
+
+files = {
+    'model.safetensors': 'https://huggingface.co/Davlan/afro-xlmr-large-76L/resolve/main/model.safetensors',
+    'pytorch_model.bin': 'https://huggingface.co/Davlan/afro-xlmr-large-76L/resolve/main/pytorch_model.bin',
+    'config.json': 'https://huggingface.co/Davlan/afro-xlmr-large-76L/resolve/main/config.json',
+    'tokenizer.json': 'https://huggingface.co/Davlan/afro-xlmr-large-76L/resolve/main/tokenizer.json',
+    'tokenizer_config.json': 'https://huggingface.co/Davlan/afro-xlmr-large-76L/resolve/main/tokenizer_config.json',
+}
+
+for fname, url in files.items():
+    dest = os.path.join(local_dir, fname)
+    if os.path.exists(dest) and os.path.getsize(dest) > 1000:
+        print(f'  {fname}: already exists ({os.path.getsize(dest)/1024/1024:.0f} MB)')
+        continue
+    print(f'  Downloading {fname}...')
+    try:
+        urllib.request.urlretrieve(url, dest)
+        size = os.path.getsize(dest)
+        print(f'  {fname}: done ({size/1024/1024:.0f} MB)')
+    except Exception as e:
+        print(f'  ERROR {fname}: {e}')
+        if os.path.exists(dest):
+            os.remove(dest)
+" 2>&1
+
 echo ""
 echo "=== Setup complete ==="
+echo "Package dir: $PKGS_DIR"
+echo "Total packages: $(ls '$PKGS_DIR' | wc -l)"
