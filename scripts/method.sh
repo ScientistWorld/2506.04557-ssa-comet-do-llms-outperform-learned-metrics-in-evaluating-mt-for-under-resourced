@@ -1,14 +1,31 @@
 #!/bin/bash
-# Run the paper's proposed method.
+# Run the paper's proposed method (SSA-COMET evaluation).
 #
-# This script trains/runs the paper's method using code in method/.
+# This script evaluates the pre-trained SSA-COMET model on the SSA-MTE dataset
+# and generates scores.json for automated comparison.
 #
 # Usage:
-#   bash scripts/method.sh
+#   bash scripts/method.sh [model_name] [lp]
+#
+# Default model: McGill-NLP/ssa-comet-mtl
 
 set -e
 
 cd /home/user
 
-# TODO: run the paper's method
-# TODO: call scripts/evaluate.sh to score
+MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
+LP="${2:-}"
+
+echo "=== SSA-COMET Method ==="
+echo "Model: $MODEL"
+echo "Language pair: ${LP:-all}"
+echo "========================"
+
+# Run evaluation via evaluate.sh
+if [ -n "$LP" ]; then
+    bash scripts/evaluate.sh "$MODEL" "$LP"
+else
+    bash scripts/evaluate.sh "$MODEL"
+fi
+
+echo "Method evaluation complete."

@@ -10,21 +10,36 @@
 #
 # OUTPUT CONTRACT: This script MUST write scoring/scores.json containing
 # a JSON dict nested by experiment, e.g.:
-#   {"imagenet_classification": {"top1_accuracy": 82.1, "top5_accuracy": 94.8}}
+#   {"ssa_mte_mte": {"ssa_comet_avg": {"spearman_r": 0.639, ...}}}
 # Experiment and metric names must match the keys in scoring/reference.json.
 # This file is read by the system for automated comparison.
 #
-# Example usage:
-#   ./evaluate.sh <method_and_run_name>                             # evaluate with defaults
-#   ./evaluate.sh <method_and_run_name> checkpoints/epoch_10.pt     # evaluate a specific checkpoint
-#
-# Called from run.sh after training, or independently.
+# Usage:
+#   ./evaluate.sh                              # evaluate all LPs with default model
+#   ./evaluate.sh McGill-NLP/ssa-comet-mtl     # specify model
+#   ./evaluate.sh McGill-NLP/ssa-comet-mtl eng-amh  # evaluate specific LP
 
 set -e
 
 cd /home/user
 
-mkdir -p scoring
+# Default model
+MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
+LP="$2"
 
-# TODO: implement evaluation using code in eval/
-# Must write scoring/scores.json at the end
+mkdir -p scoring/predictions
+
+echo "=== SSA-COMET Evaluation ==="
+echo "Model: $MODEL"
+echo "Language pair: ${LP:-all}"
+echo "================================"
+
+# Run the evaluation directly
+PYTHONPATH="/home/user:$PYTHONPATH" python3 /home/user/eval/evaluate.py \
+    --model "$MODEL" \
+    --scores-output "scoring/scores.json" \
+    --output-dir "scoring/predictions" \
+    $([ -n "$LP" ] && echo "--lp $LP" || true)
+
+echo ""
+echo "Evaluation complete. Results written to scoring/scores.json"

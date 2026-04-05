@@ -1,0 +1,64 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {
+      "description": "MTE: Spearman correlation of metrics with human judgments on SSA-MTE test set across 11 language pairs (Table 3)",
+      "weight": 0.5,
+      "primary_metric": "spearman_r",
+      "metrics": {
+        "spearman_r": {"higher_is_better": true, "coefficient": 1.0},
+        "pearson_r": {"higher_is_better": true, "coefficient": 0.5}
+      },
+      "results": {
+        "bleu":         {"type": "baseline",  "spearman_r": 0.387, "pearson_r": 0.334},
+        "chrf++":       {"type": "baseline",  "spearman_r": 0.498, "pearson_r": 0.516},
+        "comet22":      {"type": "baseline",  "spearman_r": 0.366, "pearson_r": 0.405},
+        "africomet_stl": {"type": "baseline",  "spearman_r": 0.500, "pearson_r": 0.545},
+        "africomet_mtl": {"type": "baseline",  "spearman_r": 0.550, "pearson_r": 0.597},
+        "ssa_comet_stl": {"type": "proposed",  "spearman_r": 0.586, "pearson_r": 0.640},
+        "ssa_comet_mtl": {"type": "proposed",  "spearman_r": 0.639, "pearson_r": 0.700},
+        "ssa_comet_qe":  {"type": "proposed",  "spearman_r": 0.547, "pearson_r": 0.602}
+      },
+      "per_lp": {
+        "eng-amh":  {"bleu": 0.352, "chrf++": 0.441, "africomet_mtl": 0.604, "ssa_comet_mtl": 0.615},
+        "eng-hau":  {"bleu": 0.312, "chrf++": 0.402, "africomet_mtl": 0.476, "ssa_comet_mtl": 0.502},
+        "eng-kik":  {"bleu": 0.505, "chrf++": 0.599, "africomet_mtl": 0.693, "ssa_comet_mtl": 0.764},
+        "eng-kin":  {"bleu": 0.392, "chrf++": 0.459, "africomet_mtl": 0.532, "ssa_comet_mtl": 0.584},
+        "eng-luo":  {"bleu": 0.465, "chrf++": 0.612, "africomet_mtl": 0.693, "ssa_comet_mtl": 0.773},
+        "eng-twi":  {"bleu": 0.364, "chrf++": 0.502, "africomet_mtl": 0.596, "ssa_comet_mtl": 0.687},
+        "eng-yor":  {"bleu": 0.382, "chrf++": 0.436, "africomet_mtl": 0.476, "ssa_comet_mtl": 0.604},
+        "fra-ewe":  {"bleu": 0.311, "chrf++": 0.426, "africomet_mtl": 0.550, "ssa_comet_mtl": 0.618},
+        "fra-wol":  {"bleu": 0.476, "chrf++": 0.572, "africomet_mtl": 0.518, "ssa_comet_mtl": 0.724},
+        "por-vmw":  {"bleu": 0.181, "chrf++": 0.414, "africomet_mtl": 0.237, "ssa_comet_mtl": 0.454},
+        "por-nya":  {"bleu": 0.518, "chrf++": 0.613, "africomet_mtl": 0.677, "ssa_comet_mtl": 0.704}
+      }
+    },
+    "ssa_mte_qe": {
+      "description": "QE: Reference-free Spearman correlation on SSA-MTE (Table 4)",
+      "weight": 0.3,
+      "primary_metric": "spearman_r",
+      "metrics": {
+        "spearman_r": {"higher_is_better": true, "coefficient": 1.0},
+        "pearson_r": {"higher_is_better": true, "coefficient": 0.5}
+      },
+      "results": {
+        "africomet_mtl_qe": {"type": "baseline",  "spearman_r": 0.490, "pearson_r": 0.542},
+        "ssa_comet_qe":    {"type": "proposed",  "spearman_r": 0.547, "pearson_r": 0.602},
+        "ssa_comet_mtl_qe": {"type": "proposed",  "spearman_r": 0.595, "pearson_r": 0.659}
+      }
+    },
+    "ssa_mte_ablation_wmt": {
+      "description": "Ablation: Impact of WMT data. SSA-COMET trained with/without WMT Non-African data (Table 6)",
+      "weight": 0.2,
+      "primary_metric": "spearman_r",
+      "metrics": {
+        "spearman_r": {"higher_is_better": true, "coefficient": 1.0}
+      },
+      "results": {
+        "ssa_comet_stl_no_wmt": {"type": "proposed", "spearman_r": 0.577},
+        "ssa_comet_stl_wmt":    {"type": "proposed", "spearman_r": 0.586},
+        "ssa_comet_mtl_no_wmt": {"type": "proposed", "spearman_r": 0.609},
+        "ssa_comet_mtl_wmt":    {"type": "proposed", "spearman_r": 0.639}
+      }
+    }
+  }
+}
