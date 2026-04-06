@@ -6,16 +6,46 @@
 #   - GPU(s) available
 #   - No internet access (data already downloaded)
 #
-# setup.sh handles: Python packages (to /home/user/.pkgs), SSA-MTE dataset,
-# SSA-COMET models, AfroXLM-R encoder.
-# This script runs the actual evaluation.
+# NOTE: Python packages are installed on-the-fly to /dev/shm/pkgs (504GB tmpfs)
+# because the GPFS home directory has limited quota. This ensures packages
+# are available on each compute node.
 
 set -e
 
 cd /home/user
 
-# Set PYTHONPATH to use packages installed in /dev/shm (fast tmpfs)
-export PYTHONPATH="/dev/shm/pkgs:/home/user:$PYTHONPATH"
+# Install packages to /dev/shm (node-local tmpfs, 504GB free)
+PKGS_DIR="/dev/shm/pkgs"
+mkdir -p "$PKGS_DIR"
+
+# Only install if not already present
+if [ ! -f "$PKGS_DIR/torch/__init__.py" ]; then
+    echo "=========================================="
+    echo "[Installing] Python packages to $PKGS_DIR"
+    echo "=========================================="
+
+    pip install --target "$PKGS_DIR" \
+        torch \
+        --index-url https://download.pytorch.org/whl/cu118 \
+        2>&1 | tail -3
+
+    pip install --target "$PKGS_DIR" \
+        numpy==1.26.4 scipy scikit-learn transformers==4.57.6 \
+        datasets huggingface_hub sentencepiece \
+        2>&1 | tail -3
+
+    pip install --target "$PKGS_DIR" \
+        unbabel-comet \
+        2>&1 | tail -3
+
+    echo "Package installation complete."
+fi
+
+# Set PYTHONPATH to use packages from /dev/shm
+export PYTHONPATH="$PKGS_DIR:/home/user:$PYTHONPATH"
+# Ensure HF_HOME uses workspace cache so models load correctly
+export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
+export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
 
 echo "=========================================="
 echo "SSA-COMET Reproduction Job"
@@ -45,13 +75,11 @@ echo "  SSA-MTE: $LP_COUNT language pairs"
 # Check models
 echo ""
 echo "[Setup] Checking models..."
-for m in ssa_comet_mtl ssa_comet_stl ssa_comet_qe; do
-    if [ -f "checkpoints/$m/checkpoints/model.ckpt" ]; then
-        echo "  $m: present"
-    else
-        echo "  $m: MISSING"
-    fi
-done
+if [ -f "checkpoints/ssa_comet_mtl/checkpoints/model.ckpt" ]; then
+    echo "  ssa_comet_mtl: present"
+else
+    echo "  ssa_comet_mtl: MISSING"
+fi
 
 # Check encoder
 echo ""

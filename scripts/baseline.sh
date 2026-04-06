@@ -20,7 +20,8 @@ echo "========================================="
 mkdir -p scoring/predictions
 
 # Run baseline evaluation
-PYTHONPATH="/home/user:$PYTHONPATH" python3 /home/user/eval/baseline_evaluate.py \
+export PYTHONPATH="/dev/shm/pkgs:/home/user:$PYTHONPATH"
+python3 /home/user/eval/baseline_evaluate.py \
     --scores-output "scoring/scores.json" \
     $([ -n "$LP" ] && echo "--lp $LP" || true)
 

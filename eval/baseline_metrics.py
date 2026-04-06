@@ -44,7 +44,8 @@ def compute_bleu(
 def compute_chrf(
     hypothesis: str,
     reference: str,
-    ngram_order: int = 6,
+    char_order: int = 6,
+    word_order: int = 2,
 ) -> float:
     """
     Compute ChrF++ score.
@@ -60,7 +61,7 @@ def compute_chrf(
         return 0.0
 
     try:
-        chrf = sacrebleu.sentence_chrf(hypothesis, [reference], ngram_order=ngram_order)
+        chrf = sacrebleu.sentence_chrf(hypothesis, [reference], char_order=char_order, word_order=word_order)
         return chrf.score / 100.0  # Normalize to 0-1
     except Exception:
         return 0.0
@@ -93,7 +94,8 @@ def compute_corpus_bleu(
 def compute_corpus_chrf(
     hypotheses: List[str],
     references: List[str],
-    ngram_order: int = 6,
+    char_order: int = 6,
+    word_order: int = 2,
 ) -> float:
     """
     Compute corpus-level ChrF++ score.
@@ -109,7 +111,7 @@ def compute_corpus_chrf(
         return 0.0
 
     try:
-        chrf = sacrebleu.corpus_chrf(hypotheses, [references], ngram_order=ngram_order)
+        chrf = sacrebleu.corpus_chrf(hypotheses, [references], char_order=char_order, word_order=word_order)
         return chrf.score / 100.0
     except Exception:
         return 0.0
