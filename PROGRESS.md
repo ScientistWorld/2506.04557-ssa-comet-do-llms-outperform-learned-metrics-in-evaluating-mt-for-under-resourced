@@ -7,11 +7,11 @@
 - Pre-trained models publicly available on HuggingFace (McGill-NLP/ssa-comet-mtl)
 - SSA-MTE dataset publicly available on HuggingFace (McGill-NLP/SSA-MTE)
 
-### Code Implementation (all written, awaiting GPU job)
+### Code Implementation
 1. **`eval/evaluate.py`**: Main evaluation — COMET predictions, Spearman/Pearson, BLEU/ChrF baselines
 2. **`eval/baseline_evaluate.py`**: Baseline-specific evaluation
-3. **`eval/data_loader.py`**: Load SSA-MTE from HuggingFace
-4. **`eval/comet_inference.py`**: COMET model inference
+3. **`eval/data_loader.py`**: Load SSA-MTE from local JSONL files (lazy HF import)
+4. **`eval/comet_inference.py`**: COMET model inference with local encoder patch
 5. **`eval/baseline_metrics.py`**: BLEU and ChrF++ computation
 
 ### Scripts
@@ -20,16 +20,17 @@
 - `scripts/method.sh`: Runs SSA-COMET evaluation
 - `scripts/baseline.sh`: Runs BLEU/ChrF++ baselines
 - `scripts/reproduce.sh`: Full end-to-end reproduction
-- `scripts/run.sh`: GPU job script
+- `scripts/run.sh`: GPU job script (installs packages to /dev/shm/pkgs on compute node)
 
 ### Environment
-- `environment/container.def`: CUDA + Python 3.11 container definition
-- `environment/setup.sh`: Installs packages + downloads data/models
+- `environment/container.def`: CUDA 12.6.2 container definition (updated from 11.8.0)
+- `environment/setup.sh`: Verifies data/models (packages installed by run.sh)
+- Packages installed to `/dev/shm/pkgs` on compute nodes (504GB node-local tmpfs)
 
-### Documentation
-- `briefing/` (all 4 files): problem, evaluation, method, overview
-- `scoring/reference.json`: Paper's reported numbers (Tables 3, 4, 6)
-- `scoring/TARGETS.md`, `CONSTRAINTS.md`, `DIRECTION.md`
+### Data & Models
+- SSA-MTE test data: 11 language pairs downloaded to `data/SSA-MTE/`
+- SSA-COMET-MTL model: `checkpoints/ssa_comet_mtl/checkpoints/model.ckpt` (2.2GB)
+- AfroXLM-R encoder: `checkpoints/afro_xlmr/` (5.3GB)
 
 ## Results
 
@@ -45,20 +46,22 @@ Expected (from paper):
 
 ## What Remains
 
-1. **Submit GPU job** — pending (action.yaml set to submit)
+1. **Submit GPU job** — action.yaml set to submit
 2. **Run evaluation** — will happen in GPU job
 3. **Validate** — validate.py --compare after results
 4. **Potential**: try STL/QE variants, additional LPs
 
 ## Issues
 
-1. **HF Hub hangs on login node**: The `datasets` library hangs when importing (tries to reach HF Hub). Fixed by making data_loader.py use lazy imports — HF is only imported in the fallback path when local files don't exist. Data loading from local files works perfectly.
+1. **GPFS quota exhausted**: /home/user has only ~8MB free, preventing package installation to workspace. Solved by installing packages to /dev/shm/pkgs (504GB node-local tmpfs) on compute nodes via run.sh.
 
-2. **sacrebleu smooth param**: `sentence_bleu()` in sacrebleu 2.6.0 doesn't accept `smooth` keyword. Removed the parameter from `compute_bleu()`. Baseline metrics now compute correctly.
+2. **Container build failure**: Previous attempt failed with "invalid character 's' after top-level value" when fetching nvidia/cuda image. container.def updated to CUDA 12.6.2, submitting again.
 
-3. **Disk full from core dumps**: ~2.7GB of core dumps (from torch CUDA driver mismatches) filled the disk. Fixed by removing all core.* files. Now have 15GB free.
+3. **HF Hub hangs on login node**: The `datasets` library hangs when importing. Fixed by making data_loader.py use lazy imports — HF only imported in fallback when local files don't exist. Data already downloaded locally.
 
-4. **HF blob cache /scratch full**: Earlier issue where HF cache ran out of space. Fixed by downloading model files directly to workspace via urllib and using the local_files_only patch in comet_inference.py.
+4. **sacrebleu chrF params**: `sentence_chrf()` uses `char_order` and `word_order` parameters (not `ngram_order`). Fixed in baseline_metrics.py.
+
+5. **Corrupted packages from previous attempt**: Old .pkgs/ (2.1GB) removed to free GPFS quota. STL/QE models removed (4.4GB). Only MTL model kept for core claim evaluation.
 
 ## Deviations from Paper
 

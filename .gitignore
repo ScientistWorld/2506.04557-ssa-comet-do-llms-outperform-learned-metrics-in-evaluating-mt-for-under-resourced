@@ -33,6 +33,8 @@ shared/
 # Python
 __pycache__/
 *.pyc
+.pkgs/
+comet_patched/
 
 # Auto-added by swarm
 .python_packages/
