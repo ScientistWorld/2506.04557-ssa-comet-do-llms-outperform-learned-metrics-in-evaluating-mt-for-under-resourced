@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Run SSA-COMET evaluation: setup.sh downloads data/models in container, then evaluate MT metrics on GPU using pre-trained SSA-COMET models from HuggingFace"
+notes: "Run SSA-COMET evaluation: run.sh installs packages to /dev/shm/pkgs on compute node, then evaluates MT metrics on GPU using pre-trained SSA-COMET-MTL model from workspace. Fixes: chrF params, PYTHONPATH, package installation approach."

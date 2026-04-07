@@ -6,12 +6,38 @@ Uses the unbabel-comet library to run SSA-COMET models.
 """
 
 import os
+import sys
 from pathlib import Path
 from typing import List, Dict, Optional
 import numpy as np
 
+# ─── Patch the COMET encoder to load local files for local paths ────────────────
+# This is needed because the HF blob cache (/scratch) has no disk space.
+# The patch makes the XLM-R encoder use local_files_only=True for local paths.
 
-def get_comet_cache_dir() -> str:
+
+def _patch_comet_encoders():
+    """Patch COMET's XLM-R encoder to use local files for local model paths."""
+    try:
+        import comet.encoders.xlmr as xlmr_mod
+    except ImportError:
+        return
+
+    original_init = xlmr_mod.XLMREncoder.__init__
+
+    def patched_init(self, pretrained_model, load_pretrained_weights=True, local_files_only=False):
+        # Force local_files_only=True for local paths to avoid HF blob cache
+        if os.path.exists(str(pretrained_model)):
+            local_files_only = True
+        original_init(self, pretrained_model, load_pretrained_weights, local_files_only)
+
+    xlmr_mod.XLMREncoder.__init__ = patched_init
+
+
+_patch_comet_encoders()
+
+
+def get_comet_cache_dir():
     """Get the COMET model cache directory."""
     cache_dir = os.environ.get("COMET_CACHE_DIR", os.path.join(os.path.expanduser("~"), ".cache", "comet"))
     os.makedirs(cache_dir, exist_ok=True)
@@ -37,20 +63,43 @@ def download_comet_model(model_name: str) -> str:
         raise RuntimeError(f"Failed to download COMET model {model_name}: {e}")
 
 
-def load_comet_model(model_path: str):
+# ─── Model caching ──────────────────────────────────────────────────────────────
+# Cache loaded models in memory to avoid re-loading for each LP
+_model_cache: Dict[str, object] = {}
+
+
+def load_comet_model(model_path: str, force_reload: bool = False):
     """
     Load a COMET model from a local path.
 
     Args:
-        model_path: Path to the model (local directory or HuggingFace model name)
+        model_path: Path to the model checkpoint file (.ckpt)
+        force_reload: Force reload even if cached
 
     Returns:
         Loaded COMET model
     """
+    global _model_cache
+
+    # Cache by model path
+    if not force_reload and model_path in _model_cache:
+        print(f"Using cached model: {model_path}")
+        return _model_cache[model_path]
+
+    # Clear previous GPU memory if any
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
+
     try:
         from comet import load_from_checkpoint
+        _patch_comet_encoders()  # Ensure patch is applied
         model = load_from_checkpoint(model_path)
         print(f"Loaded COMET model from: {model_path}")
+        _model_cache[model_path] = model
         return model
     except Exception as e:
         raise RuntimeError(f"Failed to load COMET model from {model_path}: {e}")
@@ -80,29 +129,32 @@ def run_comet_model(
         print("ERROR: unbabel-comet not installed. Run: pip install unbabel-comet")
         return None
 
-    # Download or load model
-    if "/" in model_name_or_path and not os.path.exists(model_name_or_path):
-        # It's a HuggingFace model name
-        try:
-            model_path = download_model(model_name_or_path)
-        except Exception as e:
-            print(f"Warning: Failed to download {model_name_or_path}: {e}")
-            print("Trying to load directly...")
+    # Determine model path
+    if os.path.exists(model_name_or_path):
+        # It's a local path
+        model_path = model_name_or_path
+    elif "/" in str(model_name_or_path):
+        # It's a HuggingFace model name - use downloaded model
+        safe_name = model_name_or_path.replace("/", "_")
+        model_dir = os.path.join("/home/user/checkpoints", safe_name)
+
+        if os.path.exists(os.path.join(model_dir, "checkpoints", "model.ckpt")):
+            model_path = os.path.join(model_dir, "checkpoints", "model.ckpt")
+        else:
+            # Try the model directory itself
             model_path = model_name_or_path
     else:
         model_path = model_name_or_path
 
+    # Load model
     try:
-        model = load_from_checkpoint(model_path)
+        model = load_comet_model(model_path)
     except Exception as e:
         print(f"ERROR: Failed to load model from {model_path}: {e}")
         return None
 
     # Run prediction
     try:
-        # COMET models expect data in format:
-        # [{"src": "...", "mt": "...", "ref": "..."}, ...]
-        # Scores are returned with system_score, segment_scores, etc.
         outputs = model.predict(data, batch_size=batch_size, gpus=gpus)
 
         # Extract segment scores
@@ -114,7 +166,6 @@ def run_comet_model(
             elif 'segment_scores' in outputs:
                 scores = outputs['segment_scores']
             else:
-                # Try to extract from the output object
                 scores = outputs
         else:
             scores = outputs
@@ -153,7 +204,6 @@ def run_comet_qe(
     Returns:
         Array of predicted scores (0-1 scale), or None if inference fails
     """
-    # For QE, we just pass src and mt (no ref)
     qe_data = [{"src": d["src"], "mt": d["mt"]} for d in data]
     return run_comet_model(model_name_or_path, qe_data, batch_size, gpus)
 
@@ -175,7 +225,7 @@ if __name__ == "__main__":
 
     print("Testing COMET model loading...")
     try:
-        scores = run_comet_model("McGill-NLP/ssa-comet-mtl", test_data)
+        scores = run_comet_model("/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt", test_data)
         if scores is not None:
             print(f"Scores: {scores}")
         else:
