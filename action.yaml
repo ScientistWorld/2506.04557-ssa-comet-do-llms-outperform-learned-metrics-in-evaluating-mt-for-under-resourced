@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Run SSA-COMET evaluation: run.sh installs packages to /dev/shm/pkgs on compute node, then evaluates MT metrics on GPU using pre-trained SSA-COMET-MTL model from workspace. Fixes: chrF params, PYTHONPATH, package installation approach."
+notes: "Run SSA-COMET evaluation: container uses CUDA 12.1.0-runtime-ubuntu22.04 from Docker Hub (changed from 12.6.2). PyTorch cu121 wheel. Packages installed to /dev/shm/pkgs on compute node."

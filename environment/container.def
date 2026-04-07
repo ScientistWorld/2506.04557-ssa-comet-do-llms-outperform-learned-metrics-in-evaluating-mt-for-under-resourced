@@ -17,16 +17,17 @@
 
 # --- GPU / CUDA base with Python ---
 Bootstrap: docker
-From: nvidia/cuda:12.6.2-runtime-ubuntu22.04
+From: nvidia/cuda:12.1.0-runtime-ubuntu22.04
 # Use 'runtime' (~1 GB) unless you need to compile CUDA code,
 # in which case use 'devel' (~4 GB).
+# CUDA 12.1 is well-established and widely cached on Docker Hub.
 
 %post
-    # Install Python 3.11 and basic tools (CUDA runtime image has apt)
+    # Install Python 3.10 and basic tools (CUDA runtime image has apt)
     apt-get update && apt-get install -y --no-install-recommends \
-        python3.11 python3.11-dev python3-pip \
+        python3.10 python3.10-dev python3-pip \
         curl wget git nano vim-tiny less \
-        && ln -sf /usr/bin/python3.11 /usr/bin/python3 \
+        && ln -sf /usr/bin/python3.10 /usr/bin/python3 \
         && rm -rf /var/lib/apt/lists/*
 
     mkdir -p /home/user/data /home/user/checkpoints /home/user/scoring
