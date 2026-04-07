@@ -26,7 +26,7 @@ if [ ! -f "$PKGS_DIR/torch/__init__.py" ]; then
 
     pip install --target "$PKGS_DIR" \
         torch \
-        --index-url https://download.pytorch.org/whl/cu118 \
+        --index-url https://download.pytorch.org/whl/cu126 \
         2>&1 | tail -3
 
     pip install --target "$PKGS_DIR" \
