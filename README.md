@@ -1,0 +1,227 @@
+# Overview
+
+- **Paper ID:** 2506.04557
+- **Title:** SSA-COMET: Do LLMs Outperform Learned Metrics in Evaluating MT for Under-Resourced African Languages?
+- **Domain:** Natural Language Processing / Machine Translation Evaluation
+- **TL;DR:** A new learned metric (SSA-COMET) achieves the highest correlation with human judgments for African language MT evaluation, matching frontier LLMs while being orders of magnitude faster and smaller.
+
+## Short Summary
+
+The paper addresses the challenge of evaluating machine translation quality for under-resourced African languages. The authors introduce SSA-MTE, a large-scale human-annotated dataset with 73K+ annotations across 14 African language pairs, and SSA-COMET, a family of learned evaluation metrics built on an African-centric multilingual encoder (AfroXLMR). The key finding is that SSA-COMET-MTL achieves 0.639 average Spearman correlation with human judgments — competitive with Gemini-2.5 Pro (0.633) while being a much smaller model with significantly lower inference cost.
+
+## Key Results
+
+- **SSA-COMET-MTL** achieves 0.639 average Spearman correlation, the highest among regression-based methods, surpassing AfriCOMET v1.1 (0.550) by a large margin
+- **SSA-COMET-MTL** is competitive with **Gemini-2.5 Pro** LLM prompting (0.639 vs 0.633) while being orders of magnitude faster
+- **Major gains on low-resource languages**: Twi (+0.091), Wolof (+0.206), Yorùbá (+0.128) vs. AfriCOMET v1.1
+- **Reference-free QE**: SSA-COMET-QE achieves 0.547 average Spearman, competitive with the best LLM baselines
+
+---
+
+# Problem Definition
+
+What problem does this paper address? Write this so that someone with no knowledge of the paper can understand what needs to be solved and how success is measured.
+
+## Research Question
+
+How well can automated metrics predict human judgment of machine translation quality for under-resourced African languages? Specifically, given a source sentence, a machine-generated translation, and optionally a reference translation, can we automatically assess how adequate the translation is at preserving meaning?
+
+## Why It Matters
+
+African languages are severely underrepresented in NLP research. Evaluating machine translation for these languages is challenging because existing automatic metrics (BLEU, METEOR, etc.) correlate poorly with human judgments for low-resource languages. Better evaluation metrics are essential for developing and comparing translation systems for these languages.
+
+## Success Criteria
+
+A successful MT evaluation metric for African languages should:
+- Achieve high correlation (Spearman and Pearson) with human direct assessment (DA) scores
+- Work across diverse translation systems (neural, rule-based, commercial APIs)
+- Handle 10+ typologically diverse African languages including extremely low-resource ones
+- Operate in both reference-based (MTE) and reference-free (QE) settings
+- Be computationally efficient (small model, fast inference)
+
+---
+
+# Paper's Method
+
+How the paper approaches the problem — the SSA-COMET metric for African language MT evaluation.
+
+## Key Contribution
+
+SSA-COMET (Self-Supervised Assessment COMET for African MT Evaluation) is a family of learned metrics that predict human judgments of translation quality for African languages. It uses a COMET-style regression framework with an African-centric multilingual encoder.
+
+## Approach
+
+### Architecture
+- **Base encoder**: AfroXLMR-76L (76 languages including 72 African languages)
+- **Framework**: COMET — a neural regression-based metric that encodes source, translation, and reference
+- **Output**: Score between 0 and 1 (1 = perfect translation)
+
+### Training Setup
+
+**Multi-Task Learning (MTL)** — the primary model:
+- Jointly trained on three input configurations: `<src, mt>`, `<mt, ref>`, and `<src, mt, ref>`
+- Final score = average of three predictions
+- Uses z-normalized DA scores scaled to [0, 1]
+
+**Training data**:
+- SSA-MTE training split (57K+ samples)
+- WMT Non-African DA data (additional training signal)
+- Score preprocessing: z-normalization per evaluator, then min-max scaling
+
+### Two Settings
+1. **MTE (Machine Translation Evaluation)**: Uses source + translation + reference (standard evaluation)
+2. **QE (Quality Estimation)**: Uses source + translation only (no reference needed)
+
+### Three Model Variants
+1. **SSA-COMET-STL**: Single-task learning, one input configuration
+2. **SSA-COMET-MTL**: Multi-task learning, three input configurations (best performance)
+3. **SSA-COMET-QE**: Reference-free, trained only on `<src, mt>` pairs
+
+## Main Claims
+
+1. **Highest correlation**: SSA-COMET-MTL achieves the highest average Spearman correlation (0.639) among regression-based methods, surpassing all AfriCOMET variants
+2. **Competitive with LLMs**: SSA-COMET-MTL matches Gemini-2.5 Pro (0.639 vs 0.633) despite being much smaller
+3. **Strong on low-resource**: Major gains on Twi, Luo, Yorùbá — languages where AfriCOMET failed
+4. **Efficient**: Evaluates each language pair in under 2 minutes vs. significant LLM API costs
+5. **Generalizes**: Outperforms AfriCOMET variants even on the AfriMTE benchmark (out-of-domain)
+
+---
+
+# Evaluation
+
+How success is measured. The evaluation is based on how well MT evaluation metrics correlate with human judgments.
+
+## Metrics
+
+### Primary Metrics
+
+1. **Spearman Rank Correlation**: Measures how well the metric's ranking of translations matches human ranking. Higher is better (range: -1 to 1).
+2. **Pearson Correlation**: Measures linear agreement between predicted scores and human scores. Higher is better (range: -1 to 1).
+
+### Baseline Metrics (for comparison)
+- **BLEU**: n-gram precision-based metric (0-100, higher is better)
+- **ChrF++**: Character n-gram F-score (0-1, higher is better)
+
+These baselines are simple lexical overlap metrics known to perform poorly on diverse languages.
+
+## Baselines and Targets
+
+### Target Performance (from paper)
+
+The paper reports average Spearman correlations across 11 language pairs:
+
+| Metric | Avg Spearman |
+|--------|-------------|
+| BLEU | 0.387 |
+| ChrF++ | 0.498 |
+| COMET-22 | 0.366 |
+| AfriCOMET v1.1 STL | 0.500 |
+| AfriCOMET v1.1 MTL | 0.550 |
+| SSA-COMET STL | 0.586 |
+| **SSA-COMET MTL** | **0.639** |
+| Gemini-2.5 Pro (LLM) | 0.633 |
+
+The target is to reproduce SSA-COMET MTL's Spearman correlation of ~0.639.
+
+### Per-Language Pair Targets (Table 3)
+
+| LP | SSA-COMET MTL |
+|----|--------------|
+| eng-amh | 0.615 |
+| eng-hau | 0.502 |
+| eng-kik | 0.764 |
+| eng-kin | 0.584 |
+| eng-luo | 0.773 |
+| eng-twi | 0.687 |
+| eng-yor | 0.604 |
+| fra-ewe | 0.618 |
+| fra-wol | 0.724 |
+| por-vmw | 0.454 |
+| por-nya | 0.704 |
+
+## Evaluation Protocol
+
+1. **Dataset**: SSA-MTE test set — 11 language pairs, each with 1,000-1,300 annotated samples
+2. **Human scores**: Direct Assessment (DA) scores on 0-100 scale, z-score normalized per evaluator
+3. **Metric evaluation**: For each test sample, compute predicted score, then calculate Spearman/Pearson correlation against human z-scores
+4. **Aggregation**: Average Spearman across all 11 language pairs (equal weighting per LP, not per sample)
+5. **Test set**: Used only for evaluation, never for training or hyperparameter tuning
+
+---
+
+# Reproduction Log
+
+### Iteration 1: MiniMax-M2.7
+- **Milestone**: `method_runs` | **Status**: error
+- **Working time**: 1m | **GPU**: 0.0h
+
+<details>
+<summary>Progress Log</summary>
+
+### [2026-04-05] - none
+- Read and analyzed the paper thoroughly
+- Paper: SSA-COMET (2506.04557) - MT evaluation metrics for African languages
+- Key finding: SSA-COMET-MTL achieves 0.639 average Spearman correlation
+- Pre-trained models available on HuggingFace: McGill-NLP/ssa-comet-mtl
+- SSA-MTE dataset available on HuggingFace: McGill-NLP/SSA-MTE
+- Implementation plan: Download pre-trained models, evaluate on test set, compute Spearman correlations
+- Written all code and scripts
+
+### [2026-04-05] - method_runs
+- Environment setup complete
+- All evaluation code written:
+  - eval/evaluate.py: Main evaluation (COMET + baselines + Spearman/Pearson)
+  - eval/data_loader.py: Load SSA-MTE from local files (lazy HF import)
+  - eval/comet_inference.py: Run COMET model inference with local encoder patch
+  - eval/baseline_metrics.py: BLEU and ChrF++ computation
+  - eval/baseline_evaluate.py: Baseline-specific evaluation
+- All scripts written: download.sh, evaluate.sh, method.sh, baseline.sh, reproduce.sh, run.sh
+- Briefing files complete: problem.md, evaluation.md, method.md, overview.md
+- scoring/reference.json: Paper's reported numbers from Tables 3, 4, 6
+- scoring/TARGETS.md, CONSTRAINTS.md, DIRECTION.md: Scientist guidelines
+- Packages installed to /dev/shm/pkgs (5GB) and /home/user/.pkgs
+- All 11 LPs of SSA-MTE test data downloaded locally
+- SSA-COMET MTL/STL/QE models downloaded
+- AfroXLM-R encoder downloaded to /home/user/checkpoints/afro_xlmr/
+- Pipeline tested on login node: data loading and baseline metrics confirmed working
+- Fixed bugs: data_loader lazy import (HF hangs on login node), baseline_metrics smooth param (removed, sacrebleu 2.6.0 doesn't support it)
+- Core dumps removed to free 2.7GB disk space
+- GPU job ready for submission
+
+</details>
+
+
+---
+
+# Reproduction Milestones
+
+**Current: method_runs**
+
+## Progress Log
+
+### [2026-04-05] - none
+- Read and analyzed the paper thoroughly
+- Paper: SSA-COMET (2506.04557) - MT evaluation metrics for African languages
+- Key finding: SSA-COMET-MTL achieves 0.639 average Spearman correlation
+- Pre-trained models available on HuggingFace: McGill-NLP/ssa-comet-mtl
+- SSA-MTE dataset available on HuggingFace: McGill-NLP/SSA-MTE
+- Implementation plan: Download pre-trained models, evaluate on test set, compute Spearman correlations
+- Written all code and scripts
+
+### [2026-04-05] - method_runs
+- Environment setup complete
+- All evaluation code written
+- All scripts written
+- Briefing files complete
+- scoring/reference.json written
+- Pipeline tested on login node: data loading and baseline metrics confirmed working
+- GPU job ready for submission
+
+### [2026-04-06] - method_runs (iteration 2)
+- Fixed: GPFS quota exhausted → packages now installed to /dev/shm/pkgs on compute nodes
+- Fixed: sacrebleu chrF params (char_order/word_order instead of ngram_order)
+- Fixed: baseline.sh PYTHONPATH for /dev/shm/pkgs
+- Updated container.def to CUDA 12.6.2
+- Updated setup.sh to skip package install (quota constraint)
+- Cleaned up: removed .pkgs (2.1GB corrupted), removed STL/QE models (4.4GB)
+- GPU job submitted
