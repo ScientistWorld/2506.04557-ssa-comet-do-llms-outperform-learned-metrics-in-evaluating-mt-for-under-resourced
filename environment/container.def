@@ -12,23 +12,27 @@
 #
 # *** IMPORTANT ***
 # Python packages (torch, transformers, etc.) go in setup.sh, NOT here.
-# Only OS-level packages (apt-get) belong in %post.
+# Only OS-level packages (yum) belong in %post.
 # Putting pip install in %post is the #1 cause of build failures.
 
-# --- GPU / CUDA base with Python ---
+# --- GPU / CUDA base with Python (UBI8 variant to avoid Docker Hub rate limits) ---
 Bootstrap: docker
-From: nvidia/cuda:12.1.0-runtime-ubuntu22.04
+From: nvidia/cuda:12.1.0-runtime-ubi8
 # Use 'runtime' (~1 GB) unless you need to compile CUDA code,
 # in which case use 'devel' (~4 GB).
-# CUDA 12.1 is well-established and widely cached on Docker Hub.
+# UBI8 variant uses yum (not apt-get) for package management.
 
 %post
-    # Install Python 3.10 and basic tools (CUDA runtime image has apt)
-    apt-get update && apt-get install -y --no-install-recommends \
-        python3.10 python3.10-dev python3-pip \
-        curl wget git nano vim-tiny less \
-        && ln -sf /usr/bin/python3.10 /usr/bin/python3 \
-        && rm -rf /var/lib/apt/lists/*
+    # UBI8 ships with Python 3.6 (minimal). Install Python 3.10 from RHSCL.
+    yum install -y centos-release-scl && yum install -y \
+        yum-utils \
+        && rpm --import https://dl.fedoraproject.org/pub/epel/RPM-GPG-KEY-EPEL-8 \
+        && yum install -y epel-release \
+        && yum install -y \
+        python310 python310-pip \
+        curl wget git vim-minimal \
+        && alternatives --set python3 /usr/bin/python3.10 \
+        && yum clean all
 
     mkdir -p /home/user/data /home/user/checkpoints /home/user/scoring
     chmod 755 /home/user
