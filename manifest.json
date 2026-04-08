@@ -1,0 +1,100 @@
+{
+  "paper": {
+    "arxiv_id": "2506.04557",
+    "title": "SSA-COMET: Do LLMs Outperform Learned Metrics in Evaluating MT for Under-Resourced African Languages?",
+    "date": "",
+    "topics": [
+      "paper-type-metric-method",
+      "domain-nlp",
+      "area-llm-evaluation",
+      "category-evaluation",
+      "method-quality-estimation",
+      "secondary-domain-nlp",
+      "secondary-area-llm-evaluation",
+      "secondary-category-evaluation",
+      "secondary-method-llm-evaluation",
+      "selection-category-evaluation"
+    ]
+  },
+  "reproduction": {
+    "milestone": "method_runs",
+    "status": "error",
+    "error": "CLI failed: [Errno 122] Disk quota exceeded",
+    "scaffold": "claude-code",
+    "model": "MiniMax-M2.7",
+    "profile": "minimax-medium",
+    "effort": "medium",
+    "gpu_hours_used": 0.0,
+    "current_iteration_gpu_budget": 80,
+    "current_iteration_gpu_hours_used": 0.0,
+    "total_gpu_hours_used": 0.0,
+    "gpu_budget": 80,
+    "duration_sec": 106.2,
+    "cost_usd": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_input_tokens": 0,
+    "cache_creation_tokens": 0,
+    "reasoning_tokens": null,
+    "total_input_tokens": 0,
+    "num_turns": 0,
+    "duration_api_ms": 0,
+    "num_runs": 1,
+    "iteration_count": 0,
+    "workflow": "standard",
+    "workflow_step": 0,
+    "total_gpu_jobs": 0,
+    "time_breakdown": {
+      "working": 80.38160109519958,
+      "error": 4.2502760887146
+    }
+  },
+  "agents": [
+    {
+      "scaffold": "claude-code",
+      "model": "MiniMax-M2.7",
+      "profile": "minimax-medium",
+      "effort": "medium",
+      "role": "reproducer",
+      "is_iteration": false,
+      "iteration": 1,
+      "workflow": "standard",
+      "workflow_step": 0,
+      "started_at": 1775463875.0741186,
+      "finished_at": 1775463981.3220105,
+      "status": "error",
+      "error": "CLI failed: [Errno 122] Disk quota exceeded",
+      "milestone": "method_runs",
+      "gpu_budget": 80,
+      "gpu_hours_used": 0.0,
+      "total_gpu_hours_used": 0.0,
+      "time_breakdown": {
+        "working": 80.38160109519958,
+        "error": 4.2502760887146
+      },
+      "cost_usd": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "cached_input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "reasoning_tokens": null,
+      "total_input_tokens": 0,
+      "num_turns": 0,
+      "duration_api_ms": 0,
+      "tool_uses": {},
+      "gpu_jobs": [],
+      "progress_log": "### [2026-04-05] - none\n- Read and analyzed the paper thoroughly\n- Paper: SSA-COMET (2506.04557) - MT evaluation metrics for African languages\n- Key finding: SSA-COMET-MTL achieves 0.639 average Spearman correlation\n- Pre-trained models available on HuggingFace: McGill-NLP/ssa-comet-mtl\n- SSA-MTE dataset available on HuggingFace: McGill-NLP/SSA-MTE\n- Implementation plan: Download pre-trained models, evaluate on test set, compute Spearman correlations\n- Written all code and scripts\n\n### [2026-04-05] - method_runs\n- Environment setup complete\n- All evaluation code written:\n  - eval/evaluate.py: Main evaluation (COMET + baselines + Spearman/Pearson)\n  - eval/data_loader.py: Load SSA-MTE from local files (lazy HF import)\n  - eval/comet_inference.py: Run COMET model inference with local encoder patch\n  - eval/baseline_metrics.py: BLEU and ChrF++ computation\n  - eval/baseline_evaluate.py: Baseline-specific evaluation\n- All scripts written: download.sh, evaluate.sh, method.sh, baseline.sh, reproduce.sh, run.sh\n- Briefing files complete: problem.md, evaluation.md, method.md, overview.md\n- scoring/reference.json: Paper's reported numbers from Tables 3, 4, 6\n- scoring/TARGETS.md, CONSTRAINTS.md, DIRECTION.md: Scientist guidelines\n- Packages installed to /dev/shm/pkgs (5GB) and /home/user/.pkgs\n- All 11 LPs of SSA-MTE test data downloaded locally\n- SSA-COMET MTL/STL/QE models downloaded\n- AfroXLM-R encoder downloaded to /home/user/checkpoints/afro_xlmr/\n- Pipeline tested on login node: data loading and baseline metrics confirmed working\n- Fixed bugs: data_loader lazy import (HF hangs on login node), baseline_metrics smooth param (removed, sacrebleu 2.6.0 doesn't support it)\n- Core dumps removed to free 2.7GB disk space\n- GPU job ready for submission"
+    }
+  ],
+  "components": {
+    "has_container": true,
+    "has_method_code": true,
+    "has_evaluation": true,
+    "has_download_script": true,
+    "has_reproduce_script": true,
+    "has_method_script": true,
+    "has_baseline": true,
+    "has_reference": true,
+    "has_data": true
+  }
+}
