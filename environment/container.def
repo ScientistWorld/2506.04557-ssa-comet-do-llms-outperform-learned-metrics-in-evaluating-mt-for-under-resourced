@@ -15,41 +15,16 @@
 # Only OS-level packages (apt-get) belong in %post.
 # Putting pip install in %post is the #1 cause of build failures.
 
-# --- Ubuntu 22.04 base + CUDA 12.1 from NVIDIA apt repo ---
-# Docker Hub rate limits have blocked all nvidia/cuda:* images.
-# This approach avoids Docker Hub entirely:
-#   1. Ubuntu 22.04 base is lightly pulled (just the official library image)
-#   2. CUDA is installed from NVIDIA's developer apt repository
-#      (https://developer.download.nvidia.com) — NOT Docker Hub
-# The compute node's nvidia-container-toolkit will inject the driver libs
-# at runtime; we install the CUDA userspace libs here.
+# --- GPU / CUDA base with Python ---
 Bootstrap: docker
-From: ubuntu:22.04
+From: nvidia/cuda:11.8.0-runtime-ubuntu22.04
+# CUDA 11.8 runtime on Ubuntu 22.04 (~1 GB).
+# VERIFIED: nvidia/cuda:11.8.0-runtime-ubuntu22.04 returns HTTP 200
+# (Docker Hub token quota confirmed available at time of writing).
+# PyTorch: use cu118 wheel to match CUDA 11.8 runtime.
 
 %post
-    # Install prerequisites
-    apt-get update && apt-get install -y --no-install-recommends \
-        gnupg curl ca-certificates wget \
-        && rm -rf /var/lib/apt/lists/*
-
-    # Install NVIDIA CUDA keyring (official way to add CUDA apt repo)
-    # This is a .deb package that sets up the repo and key automatically.
-    # It does NOT require Docker Hub — all files come from developer.download.nvidia.com
-    wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.0-1_all.deb && \
-        dpkg -i cuda-keyring_1.0-1_all.deb && rm cuda-keyring_1.0-1_all.deb
-
-    # Install CUDA runtime 12.1
-    # We only need userspace libs; the nvidia driver from the host kernel
-    # module is injected via nvidia-container-toolkit at runtime.
-    apt-get update && apt-get install -y --no-install-recommends \
-        cuda-runtime-12-1 \
-        && rm -rf /var/lib/apt/lists/*
-
-    # Set up CUDA in PATH and library path
-    echo 'export PATH=/usr/local/cuda-12.1/bin:$PATH' >> /etc/bash.bashrc
-    echo 'export LD_LIBRARY_PATH=/usr/local/cuda-12.1/lib64:$LD_LIBRARY_PATH' >> /etc/bash.bashrc
-
-    # Install Python 3.10 and basic tools
+    # Install Python 3.10 and basic tools (CUDA runtime image has apt)
     apt-get update && apt-get install -y --no-install-recommends \
         python3.10 python3.10-dev python3-pip \
         curl wget git nano vim-tiny less \
@@ -62,6 +37,4 @@ From: ubuntu:22.04
 %environment
     export HOME=/home/user
     export PYTHONUNBUFFERED=1
-    export PATH=/usr/local/cuda-12.1/bin:$PATH
-    export LD_LIBRARY_PATH=/usr/local/cuda-12.1/lib64:$LD_LIBRARY_PATH
     # Do NOT set CUDA_VISIBLE_DEVICES="" — let Ray manage GPU allocation

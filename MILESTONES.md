@@ -38,3 +38,12 @@
 - Updated run.sh: pip→pip3 (UBI8 compatibility)
 - Explicitly added sacrebleu to pip install list
 - GPU job ready for resubmission
+
+### [2026-04-08] - method_runs (iteration 4)
+- Container build still failing: Docker Hub rate limits persist across all CUDA variants
+- UBI8 approach also rate-limited (401 on token)
+- AWS ECR public approach requires auth (401)
+- Key finding: nvidia/cuda:11.8.0-runtime-ubuntu22.04 returns HTTP 200 (different version bucket has quota!)
+- Switched to nvidia/cuda:11.8.0-runtime-ubuntu22.04 with CUDA 11.8 runtime
+- Updated run.sh: PyTorch cu118 to match CUDA 11.8
+- GPU job ready for resubmission

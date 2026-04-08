@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Run SSA-COMET evaluation: container uses Ubuntu 22.04 + CUDA 12.1 from NVIDIA apt repo (bypasses Docker Hub rate limits). PyTorch cu121. Packages to /dev/shm/pkgs."
+notes: "Run SSA-COMET evaluation: container uses nvidia/cuda:11.8.0-runtime-ubuntu22.04 (HTTP 200 verified at time of write). PyTorch cu118. Packages to /dev/shm/pkgs. Installs CUDA 11.8 runtime + Python 3.10 in container."
