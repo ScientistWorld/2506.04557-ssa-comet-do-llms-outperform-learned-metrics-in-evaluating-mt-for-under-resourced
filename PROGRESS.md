@@ -23,7 +23,7 @@
 - `scripts/run.sh`: GPU job script (installs packages to /dev/shm/pkgs on compute node)
 
 ### Environment
-- `environment/container.def`: CUDA 12.1.0 runtime Ubuntu 22.04 container definition (nvidia/cuda:12.1.0-runtime-ubuntu22.04)
+- `environment/container.def`: CUDA 12.1.0 runtime UBI8 container definition (nvidia/cuda:12.1.0-runtime-ubi8) — using UBI8 base to avoid Docker Hub rate limits that hit Ubuntu variants.
 - `environment/setup.sh`: Verifies data/models (packages installed by run.sh)
 - Packages installed to `/dev/shm/pkgs` on compute nodes (504GB node-local tmpfs)
 
@@ -55,7 +55,7 @@ Expected (from paper):
 
 1. **GPFS quota exhausted**: /home/user has only ~8MB free, preventing package installation to workspace. Solved by installing packages to /dev/shm/pkgs (504GB node-local tmpfs) on compute nodes via run.sh.
 
-2. **Container build failure**: Docker Hub rate limit (TOOMANYREQUESTS). Switched to CUDA 12.1.0-runtime-ubuntu22.04 which is well-established and widely cached. This should be less likely to hit rate limits.
+2. **Container build failure**: Docker Hub rate limit (TOOMANYREQUESTS). Switched from Ubuntu to UBI8 base (nvidia/cuda:12.1.0-runtime-ubi8). UBI8 uses dnf/yum, Python 3.9 from dnf module, pip3 for packages.
 
 3. **HF Hub hangs on login node**: The `datasets` library hangs when importing. Fixed by making data_loader.py use lazy imports — HF only imported in fallback when local files don't exist. Data already downloaded locally.
 

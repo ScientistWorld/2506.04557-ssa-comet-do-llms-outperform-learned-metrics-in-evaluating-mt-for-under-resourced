@@ -30,3 +30,11 @@
 - Updated setup.sh to skip package install (quota constraint)
 - Cleaned up: removed .pkgs (2.1GB corrupted), removed STL/QE models (4.4GB)
 - GPU job submitted
+
+### [2026-04-08] - method_runs (iteration 3)
+- Container build failed: Docker Hub rate limit (TOOMANYREQUESTS)
+- Switched to nvidia/cuda:12.1.0-runtime-ubi8 (UBI8 base avoids Ubuntu rate-limit contention)
+- Updated container.def: Python 3.9 via dnf module, pip3 for packages
+- Updated run.sh: pip→pip3 (UBI8 compatibility)
+- Explicitly added sacrebleu to pip install list
+- GPU job ready for resubmission

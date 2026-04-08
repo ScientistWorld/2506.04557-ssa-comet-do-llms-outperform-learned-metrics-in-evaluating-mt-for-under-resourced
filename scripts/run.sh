@@ -24,18 +24,18 @@ if [ ! -f "$PKGS_DIR/torch/__init__.py" ]; then
     echo "[Installing] Python packages to $PKGS_DIR"
     echo "=========================================="
 
-    pip install --target "$PKGS_DIR" \
+    pip3 install --target "$PKGS_DIR" \
         torch \
         --index-url https://download.pytorch.org/whl/cu121 \
         2>&1 | tail -3
 
-    pip install --target "$PKGS_DIR" \
+    pip3 install --target "$PKGS_DIR" \
         numpy==1.26.4 scipy scikit-learn transformers==4.57.6 \
         datasets huggingface_hub sentencepiece \
         2>&1 | tail -3
 
-    pip install --target "$PKGS_DIR" \
-        unbabel-comet \
+    pip3 install --target "$PKGS_DIR" \
+        unbabel-comet sacrebleu \
         2>&1 | tail -3
 
     echo "Package installation complete."
