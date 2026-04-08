@@ -1,8 +1,5 @@
-# End-of-turn action file.
-# System reads this file after every turn to decide what happens next.
-
 action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Run SSA-COMET evaluation: container uses nvidia/cuda:11.8.0-runtime-ubuntu22.04 (HTTP 200 verified at time of write). PyTorch cu118. Packages to /dev/shm/pkgs. Installs CUDA 11.8 runtime + Python 3.10 in container."
+notes: "Run SSA-COMET evaluation: container uses AWS ECR Ubuntu 22.04 + NVIDIA CUDA 12.1 from apt repo (bypasses Docker Hub). PyTorch cu121. Packages to /dev/shm/pkgs."

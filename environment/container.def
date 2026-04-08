@@ -14,28 +14,30 @@
 # Python packages (torch, transformers, etc.) go in setup.sh, NOT here.
 # Only OS-level packages (apt-get) belong in %post.
 
-# --- Ubuntu 22.04 from AWS ECR public + CUDA 12.1 from NVIDIA apt repo ---
-# This approach bypasses Docker Hub rate limits entirely.
-# Base: public.ecr.aws/ubuntu/ubuntu:jammy (Ubuntu 22.04 LTS)
-# CUDA installed from NVIDIA's official apt repository.
+# --- Ubuntu 22.04 base + NVIDIA CUDA 12.1 from NVIDIA apt repo ---
+# Docker Hub quota analysis:
+#   - nvidia/cuda:* images: QUOTA EXHAUSTED (429) — all tags
+#   - ubuntu:22.04: HAS QUOTA (200) — used as base
+#   - CUDA installed from NVIDIA's developer.download.nvidia.com (separate)
 Bootstrap: docker
-From: public.ecr.aws/ubuntu/ubuntu:jammy
+From: ubuntu:22.04
 
 %post
-    # Add NVIDIA CUDA GPG key and repository for Ubuntu 22.04 x86_64
+    # Install prerequisites for NVIDIA repo
     apt-get update && apt-get install -y --no-install-recommends \
         gnupg ca-certificates curl \
         && rm -rf /var/lib/apt/lists/*
 
+    # Add NVIDIA CUDA GPG key and repository
     curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/3bf863cc.pub | \
         gpg --dearmor -o /usr/share/keyrings/nvidia-cuda-toolkit.gpg
 
     echo "deb [signed-by=/usr/share/keyrings/nvidia-cuda-toolkit.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/ /" > \
         /etc/apt/sources.list.d/cuda.list
 
-    # Install CUDA runtime 12.1
+    # Install CUDA runtime libraries 12.1 (no drivers — host drivers mounted via --nv)
     apt-get update && apt-get install -y --no-install-recommends \
-        cuda-runtime-12-1 \
+        cuda-libraries-12-1 \
         && rm -rf /var/lib/apt/lists/*
 
     # Set up CUDA environment
@@ -60,3 +62,4 @@ From: public.ecr.aws/ubuntu/ubuntu:jammy
     export PATH=/usr/local/cuda-12.1/bin:$PATH
     export LD_LIBRARY_PATH=/usr/local/cuda-12.1/lib64:$LD_LIBRARY_PATH
     # Do NOT set CUDA_VISIBLE_DEVICES="" — let Ray manage GPU allocation
+
