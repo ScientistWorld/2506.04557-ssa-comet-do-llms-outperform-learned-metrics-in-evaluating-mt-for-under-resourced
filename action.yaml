@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Run SSA-COMET evaluation: container uses AWS ECR Ubuntu 22.04 + NVIDIA CUDA 12.1 from apt repo (bypasses Docker Hub). PyTorch cu121. Packages to /dev/shm/pkgs."
+notes: "Container: ubuntu:22.04 (Docker Hub) + cuda-libraries-12-1 (NVIDIA apt). PyTorch cu121. Packages to /dev/shm/pkgs. Full SSA-COMET evaluation on all 11 LPs."
