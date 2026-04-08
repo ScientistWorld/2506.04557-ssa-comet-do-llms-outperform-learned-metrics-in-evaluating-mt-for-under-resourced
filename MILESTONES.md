@@ -40,10 +40,17 @@
 - GPU job ready for resubmission
 
 ### [2026-04-08] - method_runs (iteration 4)
-- Container build still failing: Docker Hub rate limits persist across all CUDA variants
-- UBI8 approach also rate-limited (401 on token)
-- AWS ECR public approach requires auth (401)
-- Key finding: nvidia/cuda:11.8.0-runtime-ubuntu22.04 returns HTTP 200 (different version bucket has quota!)
+- Container build still failing: Docker Hub rate limits persist across all nvidia/cuda:* tags (429)
+- UBI8 approach also rate-limited, AWS ECR requires auth
+- Key finding: nvidia/cuda:11.8.0-runtime-ubuntu22.04 returns HTTP 200
 - Switched to nvidia/cuda:11.8.0-runtime-ubuntu22.04 with CUDA 11.8 runtime
 - Updated run.sh: PyTorch cu118 to match CUDA 11.8
 - GPU job ready for resubmission
+
+### [2026-04-08] - method_runs (iteration 5)
+- Container build still failing: Docker Hub rate limits completely exhausted for nvidia/cuda repo
+- NEW STRATEGY: ubuntu:22.04 base (Docker Hub has quota: HTTP 200) + cuda-libraries-12-1 from NVIDIA's developer.download.nvidia.com apt repo
+- This bypasses Docker Hub entirely for CUDA runtime
+- System auto-corrected container.def to this approach
+- PyTorch cu121 (for CUDA 12.1)
+- GPU job submitted
