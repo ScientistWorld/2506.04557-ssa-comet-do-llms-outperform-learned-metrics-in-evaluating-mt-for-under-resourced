@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Container: ubuntu:22.04 (Docker Hub) + cuda-libraries-12-1 (NVIDIA apt). PyTorch cu121. Packages to /dev/shm/pkgs. Full SSA-COMET evaluation on all 11 LPs."
+notes: "Packages pre-installed at /home/user/.local (GPFS, 5.4GB). Container: ubuntu:22.04 + cuda-libraries-12-1 (NVIDIA apt). Full SSA-COMET + BLEU/ChrF baseline evaluation on all 11 LPs."
