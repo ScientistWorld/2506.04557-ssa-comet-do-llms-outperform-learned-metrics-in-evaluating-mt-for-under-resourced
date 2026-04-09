@@ -1,0 +1,16 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {
+      "results": {
+        "bleu_baseline": {
+          "type": "baseline",
+          "spearman_r": 0.38860242870880357
+        },
+        "chrf_baseline": {
+          "type": "baseline",
+          "spearman_r": 0.5010389238746483
+        }
+      }
+    }
+  }
+}

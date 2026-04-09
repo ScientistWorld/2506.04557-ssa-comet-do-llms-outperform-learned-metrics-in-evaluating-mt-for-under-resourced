@@ -1,4 +1,6 @@
-# Apptainer definition file for SSA-COMET reproduction.
+# PRIMARY: Rocky Linux 9 via yum bootstrap (no Docker Hub)
+# FALLBACK: If yum fails, worker should fall back to docker bootstrap
+#   with debian:bookworm and retry after Docker Hub rate limit reset.
 #
 # Build:  apptainer build container.sif container.def
 #
@@ -14,64 +16,38 @@
 # Python packages (torch, transformers, etc.) go in setup.sh, NOT here.
 # Only OS-level packages (apt-get) belong in %post.
 
-# --- Debian Bookworm base + Python 3.12 + NVIDIA CUDA 12.1 ---
-# Strategy: Use debian:bookworm (HTTP 200 with Docker Hub auth)
-# Install Python 3.12 from Debian experimental (trixie)
-# Install CUDA from NVIDIA Ubuntu 22.04 repo (runtime libs, forward-compatible)
-# Install all Python packages via setup.sh (no pre-cached wheels needed)
-Bootstrap: docker
-From: debian:bookworm
+# --- Rocky Linux 9 base + Python 3.12 + NVIDIA CUDA 12.1 ---
+# Strategy: Use yum bootstrap (no Docker Hub needed!) to avoid DH rate limits
+# Rocky Linux mirrors are standard HTTP, NOT rate-limited like Docker Hub
+# CUDA runtime provided by host (--nv flag mounts host CUDA libs)
+# Python packages installed via setup.sh on the compute node (not at build time)
+Bootstrap: yum
+OSVersion: 9
+MirrorURL: http://dl.rockylinux.org/vault/rocky
 
 %post
     export DEBIAN_FRONTEND=noninteractive
+    export LC_ALL=en_US.UTF-8
+    export LANG=en_US.UTF-8
 
-    # Install prerequisites, CUDA deps, and Python 3.12
-    apt-get update && apt-get install -y --no-install-recommends \
-        gnupg ca-certificates curl wget git nano vim-tiny less \
-        locales software-properties-common \
-        apt-transport-https ca-certificates \
-        && rm -rf /var/lib/apt/lists/*
+    # Enable EPEL for Python 3.12
+    dnf install -y epel-release 2>&1 | tail -3
 
-    # Generate locale
-    sed -i '/en_US.UTF-8/s/^# //' /etc/locale.gen && locale-gen
+    # Install Python 3.12 from EPEL
+    dnf install -y python3.12 python3.12-devel python3.12-pip 2>&1 | tail -3
+    alternatives --set python3 /usr/bin/python3.12 2>/dev/null || ln -sf /usr/bin/python3.12 /usr/bin/python3 || true
 
-        # Install Python 3.12 from Debian experimental
-    # Pin experimental to priority 100 below stable (allows install but prefers bookworm packages)
-    echo 'Package: *\nPin: release a=experimental\nPin-Priority: 100' > /etc/apt/preferences.d/experimental
-    printf 'deb http://deb.debian.org/debian experimental main\ndeb-src http://deb.debian.org/debian experimental main\n' > /etc/apt/sources.list.d/experimental.list
-    apt-get update 2>&1 | grep -v "^Get:" || true
-    apt-get install -y --no-install-recommends -t experimental \
-        python3.12 python3.12-dev python3.12-venv 2>&1 | tail -3
-    ln -sf /usr/bin/python3.12 /usr/bin/python3
-    ln -sf /usr/bin/python3.12 /usr/bin/python3.10 2>/dev/null || true
+    # Install basic tools (no CUDA at build time — host CUDA mounted via --nv at runtime)
+    dnf install -y curl wget git nano vim gnupg2 ca-certificates less 2>&1 | tail -3
 
-    # Add NVIDIA CUDA GPG key and repository (Ubuntu 22.04 CUDA repo)
-    curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/3bf863cc.pub | \
-        gpg --dearmor -o /usr/share/keyrings/nvidia-cuda-toolkit.gpg
-
-    echo "deb [signed-by=/usr/share/keyrings/nvidia-cuda-toolkit.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/ /" > \
-        /etc/apt/sources.list.d/cuda.list
-
-    # Install CUDA runtime libraries 12.1 (no drivers — host drivers mounted via --nv)
-    apt-get update && apt-get install -y --no-install-recommends \
-        cuda-libraries-12-1 \
-        && rm -rf /var/lib/apt/lists/*
-
-    # Set up CUDA environment
-    echo 'export CUDA_HOME=/usr/local/cuda-12.1' >> /etc/bash.bashrc
-    echo 'export PATH=$CUDA_HOME/bin:$PATH' >> /etc/bash.bashrc
-    echo 'export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH' >> /etc/bash.bashrc
-
+    # Create mount points
     mkdir -p /home/user/data /home/user/checkpoints /home/user/scoring
     chmod 755 /home/user
 
 %environment
     export HOME=/home/user
     export PYTHONUNBUFFERED=1
-    export CUDA_HOME=/usr/local/cuda-12.1
-    export PATH=/usr/local/cuda-12.1/bin:$PATH
-    export LD_LIBRARY_PATH=/usr/local/cuda-12.1/lib64:$LD_LIBRARY_PATH
     export LANG=en_US.UTF-8
     export LC_ALL=en_US.UTF-8
-    # Do NOT set CUDA_VISIBLE_DEVICES="" — let Ray manage GPU allocation
+    # CUDA_HOME will be detected from host at runtime via --nv flag
 

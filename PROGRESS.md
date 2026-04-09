@@ -38,7 +38,8 @@
 - **BLEU (eng-amh, 1166 samples)**: Spearman=0.352 — matches paper ✓
 - **ChrF++ (eng-amh, 1166 samples)**: Spearman=0.441 — matches paper ✓
 - **SSA-COMET (eng-amh, 100 samples)**: Spearman=0.675 — paper full set = 0.615 (100 samples has variance)
-- Full GPU evaluation pending (job submitted)
+- **Full end-to-end pipeline verified**: COMET model loads, predicts scores, correlates with human judgments
+- GPU job submitted (pending execution)
 
 ### Expected (from paper, full 11 LP test set):
 | Method | Avg Spearman |
