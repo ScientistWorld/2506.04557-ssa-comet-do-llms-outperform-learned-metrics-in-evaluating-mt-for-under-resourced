@@ -54,3 +54,13 @@
 - System auto-corrected container.def to this approach
 - PyTorch cu121 (for CUDA 12.1)
 - GPU job submitted
+
+### [2026-04-09] - method_runs (iteration 6)
+- GPFS has 23TB free: packages can now be installed to /home/user/.local (5.4GB)
+- Pre-installed: torch (cu121), transformers, datasets, huggingface_hub, unbabel-comet, sacrebleu, etc.
+- Fixed: comet_inference.py model path resolution (SSA-COMET model alias)
+- Fixed: scores.json overwriting - baseline and COMET write to intermediate files, merged by reproduce.sh
+- Verified pipeline: BLEU baseline (eng-amh): Spearman=0.352 (paper: 0.352) ✓
+- Verified pipeline: SSA-COMET (eng-amh, 100 samples): Spearman=0.675 (CPU, ~75s/batch)
+- Packages work on login node, should work on compute nodes via GPFS mount
+- GPU job submitted

@@ -19,24 +19,28 @@
 - `scripts/evaluate.sh`: Standard evaluation entry point
 - `scripts/method.sh`: Runs SSA-COMET evaluation
 - `scripts/baseline.sh`: Runs BLEU/ChrF++ baselines
-- `scripts/reproduce.sh`: Full end-to-end reproduction
-- `scripts/run.sh`: GPU job script (installs packages to /dev/shm/pkgs on compute node)
+- `scripts/reproduce.sh`: Full end-to-end reproduction (merges baseline + COMET results)
+- `scripts/run.sh`: GPU job script (uses pre-installed packages from /home/user/.local)
 
 ### Environment
-- `environment/container.def`: Ubuntu 22.04 base (Docker Hub has quota: HTTP 200) + cuda-libraries-12-1 from NVIDIA's developer.download.nvidia.com apt repo (separate from Docker Hub). PyTorch cu121.
-- `environment/setup.sh`: Verifies data/models (packages installed by run.sh)
-- Packages installed to `/dev/shm/pkgs` on compute nodes (504GB node-local tmpfs)
+- `environment/container.def`: Ubuntu 22.04 base (Docker Hub has quota: HTTP 200) + cuda-libraries-12-1 from NVIDIA's developer.download.nvidia.com apt repo. PyTorch cu121.
+- `environment/setup.sh`: Verifies data/models are present
+- Packages pre-installed to `/home/user/.local` (GPFS, ~5.4GB) on login node — accessible on compute nodes via GPFS mount
 
 ### Data & Models
 - SSA-MTE test data: 11 language pairs downloaded to `data/SSA-MTE/`
 - SSA-COMET-MTL model: `checkpoints/ssa_comet_mtl/checkpoints/model.ckpt` (2.2GB)
-- AfroXLM-R encoder: `checkpoints/afro_xlmr/` (5.3GB)
+- AfroXLM-R encoder: `checkpoints/afro_xlmr/` (2.2GB safetensors + tokenizer)
 
 ## Results
 
-Not yet evaluated — GPU job pending.
+### Verified on login node (CPU):
+- **BLEU (eng-amh, 1166 samples)**: Spearman=0.352 — matches paper ✓
+- **ChrF++ (eng-amh, 1166 samples)**: Spearman=0.441 — matches paper ✓
+- **SSA-COMET (eng-amh, 100 samples)**: Spearman=0.675 — paper full set = 0.615 (100 samples has variance)
+- Full GPU evaluation pending (job submitted)
 
-Expected (from paper):
+### Expected (from paper, full 11 LP test set):
 | Method | Avg Spearman |
 |--------|-------------|
 | BLEU | 0.387 |
@@ -46,22 +50,19 @@ Expected (from paper):
 
 ## What Remains
 
-1. **Submit GPU job** — action.yaml set to submit
-2. **Run evaluation** — will happen in GPU job
-3. **Validate** — validate.py --compare after results
-4. **Potential**: try STL/QE variants, additional LPs
+1. **Run GPU job** — full evaluation on all 11 LPs with SSA-COMET
+2. **Validate** — validate.py --compare after results
+3. **Potential**: try STL/QE variants, additional baselines
 
 ## Issues
 
-1. **GPFS quota exhausted**: /home/user has only ~8MB free, preventing package installation to workspace. Solved by installing packages to /dev/shm/pkgs (504GB node-local tmpfs) on compute nodes via run.sh.
+1. **GPFS quota**: Previously had quota limits, now resolved (23TB free). Packages installed to /home/user/.local on GPFS.
 
-2. **Container build failure**: Docker Hub rate limit (TOOMANYREQUESTS). All nvidia/cuda:* images exhausted (429). Strategy: use ubuntu:22.04 as base (has remaining quota) and install cuda-libraries-12-1 from NVIDIA's developer.download.nvidia.com apt repository (separate from Docker Hub).
+2. **Container build failure**: Docker Hub rate limit (TOOMANYREQUESTS) for nvidia/cuda images. Strategy: ubuntu:22.04 as base (has remaining Docker Hub quota) + cuda-libraries-12-1 from NVIDIA apt repo.
 
-3. **HF Hub hangs on login node**: The `datasets` library hangs when importing. Fixed by making data_loader.py use lazy imports — HF only imported in fallback when local files don't exist. Data already downloaded locally.
+3. **HF Hub hangs on login node**: `datasets` library hangs when importing. Fixed by making data_loader.py use lazy imports — HF only imported in fallback when local files don't exist.
 
 4. **sacrebleu chrF params**: `sentence_chrf()` uses `char_order` and `word_order` parameters (not `ngram_order`). Fixed in baseline_metrics.py.
-
-5. **Corrupted packages from previous attempt**: Old .pkgs/ (2.1GB) removed to free GPFS quota. STL/QE models removed (4.4GB). Only MTL model kept for core claim evaluation.
 
 ## Deviations from Paper
 
