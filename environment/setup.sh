@@ -1,15 +1,42 @@
 #!/bin/bash
-# Environment setup script — verifies data and models are present.
+# Environment setup script — installs Python packages and verifies data.
 #
-# This script runs on the LOGIN NODE inside the container.
-# Python packages are pre-installed at /home/user/.local (GPFS, ~5.4GB).
-# This script only verifies that data and models are present.
+# This script runs inside the CONTAINER on the compute node.
+# It has internet access and installs/verifies all dependencies.
+#
+# NOTE: For fast setup, packages are pre-installed at /home/user/.local (GPFS).
+# If those don't work (Python version mismatch), reinstall with pip.
 
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
-echo "NOTE: Packages pre-installed at /home/user/.local"
+
+# Use pre-installed packages from /home/user/.local (GPFS)
+PKGS_DIR="/home/user/.local"
+export PYTHONPATH="$PKGS_DIR:$PYTHONPATH"
+export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
+export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
+
+# Test if packages work; if not, reinstall
+echo "[Setup] Testing pre-installed packages..."
+if python3 -c "import torch; print('  torch:', torch.__version__)" 2>/dev/null; then
+    echo "  Using pre-installed packages from /home/user/.local"
+else
+    echo "  Pre-installed packages incompatible, reinstalling with pip..."
+    pip install --target "$PKGS_DIR" --upgrade \
+        torch --index-url https://download.pytorch.org/whl/cu121 \
+        numpy scipy scikit-learn transformers datasets huggingface_hub sentencepiece \
+        unbabel-comet sacrebleu \
+        2>&1 | tail -5
+fi
+
 echo ""
+echo "[Setup] Packages verified:"
+python3 -c "import numpy; print('  numpy:', numpy.__version__)"
+python3 -c "import torch; print('  torch:', torch.__version__)"
+python3 -c "import transformers; print('  transformers:', transformers.__version__)"
+python3 -c "import comet; print('  comet: OK')"
+python3 -c "import sacrebleu; print('  sacrebleu:', sacrebleu.__version__)"
 
 # Step 1: Verify SSA-MTE dataset
 echo "[1/3] Verifying SSA-MTE dataset..."

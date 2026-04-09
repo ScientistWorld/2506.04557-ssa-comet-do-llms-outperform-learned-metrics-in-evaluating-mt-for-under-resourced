@@ -14,21 +14,38 @@
 # Python packages (torch, transformers, etc.) go in setup.sh, NOT here.
 # Only OS-level packages (apt-get) belong in %post.
 
-# --- Ubuntu 22.04 base + NVIDIA CUDA 12.1 from NVIDIA apt repo ---
-# Docker Hub quota analysis:
-#   - nvidia/cuda:* images: QUOTA EXHAUSTED (429) — all tags
-#   - ubuntu:22.04: HAS QUOTA (200) — used as base
-#   - CUDA installed from NVIDIA's developer.download.nvidia.com (separate)
+# --- Debian Bookworm base + Python 3.12 + NVIDIA CUDA 12.1 ---
+# Strategy: Use debian:bookworm (HTTP 200 with Docker Hub auth)
+# Install Python 3.12 from Debian experimental (trixie)
+# Install CUDA from NVIDIA Ubuntu 22.04 repo (runtime libs, forward-compatible)
+# Install all Python packages via setup.sh (no pre-cached wheels needed)
 Bootstrap: docker
-From: ubuntu:22.04
+From: debian:bookworm
 
 %post
-    # Install prerequisites for NVIDIA repo
+    export DEBIAN_FRONTEND=noninteractive
+
+    # Install prerequisites, CUDA deps, and Python 3.12
     apt-get update && apt-get install -y --no-install-recommends \
-        gnupg ca-certificates curl \
+        gnupg ca-certificates curl wget git nano vim-tiny less \
+        locales software-properties-common \
+        apt-transport-https ca-certificates \
         && rm -rf /var/lib/apt/lists/*
 
-    # Add NVIDIA CUDA GPG key and repository
+    # Generate locale
+    sed -i '/en_US.UTF-8/s/^# //' /etc/locale.gen && locale-gen
+
+        # Install Python 3.12 from Debian experimental
+    # Pin experimental to priority 100 below stable (allows install but prefers bookworm packages)
+    echo 'Package: *\nPin: release a=experimental\nPin-Priority: 100' > /etc/apt/preferences.d/experimental
+    printf 'deb http://deb.debian.org/debian experimental main\ndeb-src http://deb.debian.org/debian experimental main\n' > /etc/apt/sources.list.d/experimental.list
+    apt-get update 2>&1 | grep -v "^Get:" || true
+    apt-get install -y --no-install-recommends -t experimental \
+        python3.12 python3.12-dev python3.12-venv 2>&1 | tail -3
+    ln -sf /usr/bin/python3.12 /usr/bin/python3
+    ln -sf /usr/bin/python3.12 /usr/bin/python3.10 2>/dev/null || true
+
+    # Add NVIDIA CUDA GPG key and repository (Ubuntu 22.04 CUDA repo)
     curl -fsSL https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/3bf863cc.pub | \
         gpg --dearmor -o /usr/share/keyrings/nvidia-cuda-toolkit.gpg
 
@@ -45,13 +62,6 @@ From: ubuntu:22.04
     echo 'export PATH=$CUDA_HOME/bin:$PATH' >> /etc/bash.bashrc
     echo 'export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH' >> /etc/bash.bashrc
 
-    # Install Python 3.10 and basic tools
-    apt-get update && apt-get install -y --no-install-recommends \
-        python3.10 python3.10-dev python3-pip \
-        curl wget git nano vim-tiny less \
-        && ln -sf /usr/bin/python3.10 /usr/bin/python3 \
-        && rm -rf /var/lib/apt/lists/*
-
     mkdir -p /home/user/data /home/user/checkpoints /home/user/scoring
     chmod 755 /home/user
 
@@ -61,5 +71,7 @@ From: ubuntu:22.04
     export CUDA_HOME=/usr/local/cuda-12.1
     export PATH=/usr/local/cuda-12.1/bin:$PATH
     export LD_LIBRARY_PATH=/usr/local/cuda-12.1/lib64:$LD_LIBRARY_PATH
+    export LANG=en_US.UTF-8
+    export LC_ALL=en_US.UTF-8
     # Do NOT set CUDA_VISIBLE_DEVICES="" — let Ray manage GPU allocation
 
