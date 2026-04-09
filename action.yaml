@@ -1,5 +1,8 @@
-action: submit
+# IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
+# Do NOT sleep, poll, or wait for jobs. The system reads this file
+# only after your turn ends. Sleeping blocks the entire pipeline.
+action: pending
 gpus: 1
 test: false
-milestone: method_runs
-notes: "Retry: Packages at /home/user/.local. ubuntu:22.04 base + cuda-libraries-12-1 (NVIDIA apt repo, separate from Docker Hub). Full evaluation."
+milestone: none
+notes: ""
