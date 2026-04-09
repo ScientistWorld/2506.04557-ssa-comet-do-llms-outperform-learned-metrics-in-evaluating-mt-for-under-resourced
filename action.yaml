@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Packages pre-installed at /home/user/.local (GPFS, 5.4GB). Container: ubuntu:22.04 + cuda-libraries-12-1 (NVIDIA apt). Full SSA-COMET + BLEU/ChrF baseline evaluation on all 11 LPs."
+notes: "Retry: Packages at /home/user/.local. ubuntu:22.04 base + cuda-libraries-12-1 (NVIDIA apt repo, separate from Docker Hub). Full evaluation."
