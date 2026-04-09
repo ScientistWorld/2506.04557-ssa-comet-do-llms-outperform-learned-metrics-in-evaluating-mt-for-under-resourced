@@ -6,42 +6,15 @@
 #   - GPU(s) available
 #   - No internet access (data already downloaded)
 #
-# NOTE: Python packages are installed on-the-fly to /dev/shm/pkgs (504GB tmpfs)
-# because the GPFS home directory has limited quota. This ensures packages
-# are available on each compute node.
+# NOTE: Python packages are pre-installed at /home/user/.local (on GPFS, ~5.4GB).
+# We set PYTHONPATH to find them directly. No installation needed.
 
 set -e
 
 cd /home/user
 
-# Install packages to /dev/shm (node-local tmpfs, 504GB free)
-PKGS_DIR="/dev/shm/pkgs"
-mkdir -p "$PKGS_DIR"
-
-# Only install if not already present
-if [ ! -f "$PKGS_DIR/torch/__init__.py" ]; then
-    echo "=========================================="
-    echo "[Installing] Python packages to $PKGS_DIR"
-    echo "=========================================="
-
-    pip3 install --target "$PKGS_DIR" \
-        torch \
-        --index-url https://download.pytorch.org/whl/cu121 \
-        2>&1 | tail -3
-
-    pip3 install --target "$PKGS_DIR" \
-        numpy==1.26.4 scipy scikit-learn transformers==4.57.6 \
-        datasets huggingface_hub sentencepiece \
-        2>&1 | tail -3
-
-    pip3 install --target "$PKGS_DIR" \
-        unbabel-comet sacrebleu \
-        2>&1 | tail -3
-
-    echo "Package installation complete."
-fi
-
-# Set PYTHONPATH to use packages from /dev/shm
+# Use pre-installed packages from workspace (GPFS, ~5.4GB)
+PKGS_DIR="/home/user/.local"
 export PYTHONPATH="$PKGS_DIR:/home/user:$PYTHONPATH"
 # Ensure HF_HOME uses workspace cache so models load correctly
 export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"

@@ -17,12 +17,12 @@ echo "=== Baseline Methods (BLEU + ChrF++) ==="
 echo "Language pair: ${LP:-all}"
 echo "========================================="
 
-mkdir -p scoring/predictions
+mkdir -p scoring/predictions scoring/intermediate
 
-# Run baseline evaluation
-export PYTHONPATH="/dev/shm/pkgs:/home/user:$PYTHONPATH"
+# Run baseline evaluation (writes to intermediate file)
+export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
 python3 /home/user/eval/baseline_evaluate.py \
-    --scores-output "scoring/scores.json" \
+    --scores-output "scoring/intermediate/baseline_scores.json" \
     $([ -n "$LP" ] && echo "--lp $LP" || true)
 
 echo "Baseline evaluation complete."

@@ -1,16 +1,14 @@
 #!/bin/bash
-# Install Python packages into a local directory.
+# Environment setup script — verifies data and models are present.
 #
-# This script runs on the LOGIN NODE (which has internet) inside the container.
-# NOTE: Due to GPFS quota limits on /home/user (~8MB free), Python packages
-# CANNOT be installed to /home/user/.pkgs. Instead, packages are installed
-# on-the-fly to /dev/shm/pkgs (504GB node-local tmpfs) by run.sh on compute nodes.
+# This script runs on the LOGIN NODE inside the container.
+# Python packages are pre-installed at /home/user/.local (GPFS, ~5.4GB).
 # This script only verifies that data and models are present.
 
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
-echo "NOTE: Packages are installed by run.sh on compute nodes (node-local /dev/shm)"
+echo "NOTE: Packages pre-installed at /home/user/.local"
 echo ""
 
 # Step 1: Verify SSA-MTE dataset

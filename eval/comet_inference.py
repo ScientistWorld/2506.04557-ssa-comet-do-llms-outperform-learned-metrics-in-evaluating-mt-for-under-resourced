@@ -134,15 +134,32 @@ def run_comet_model(
         # It's a local path
         model_path = model_name_or_path
     elif "/" in str(model_name_or_path):
-        # It's a HuggingFace model name - use downloaded model
-        safe_name = model_name_or_path.replace("/", "_")
-        model_dir = os.path.join("/home/user/checkpoints", safe_name)
-
-        if os.path.exists(os.path.join(model_dir, "checkpoints", "model.ckpt")):
-            model_path = os.path.join(model_dir, "checkpoints", "model.ckpt")
+        # It's a HuggingFace model name - find downloaded model
+        # Known aliases
+        aliases = {
+            "McGill-NLP/ssa-comet-mtl": "ssa_comet_mtl",
+            "McGill-NLP/ssa-comet-stl": "ssa_comet_stl",
+            "McGill-NLP/ssa-comet-qe": "ssa_comet_qe",
+        }
+        model_dir_name = aliases.get(model_name_or_path)
+        if model_dir_name:
+            model_dir = os.path.join("/home/user/checkpoints", model_dir_name)
+            ckpt_path = os.path.join(model_dir, "checkpoints", "model.ckpt")
+            if os.path.exists(ckpt_path):
+                model_path = ckpt_path
+            else:
+                model_path = model_name_or_path
         else:
-            # Try the model directory itself
-            model_path = model_name_or_path
+            # Generic fallback: strip HF org, use base name with underscores
+            parts = model_name_or_path.split("/")
+            base_name = parts[-1] if len(parts) == 2 else model_name_or_path
+            safe_name = base_name.replace("-", "_")
+            model_dir = os.path.join("/home/user/checkpoints", safe_name)
+            ckpt_path = os.path.join(model_dir, "checkpoints", "model.ckpt")
+            if os.path.exists(ckpt_path):
+                model_path = ckpt_path
+            else:
+                model_path = model_name_or_path
     else:
         model_path = model_name_or_path
 

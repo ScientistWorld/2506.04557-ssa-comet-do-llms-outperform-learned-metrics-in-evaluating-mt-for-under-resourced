@@ -27,19 +27,19 @@ cd /home/user
 MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
 LP="$2"
 
-mkdir -p scoring/predictions
+mkdir -p scoring/predictions scoring/intermediate
 
 echo "=== SSA-COMET Evaluation ==="
 echo "Model: $MODEL"
 echo "Language pair: ${LP:-all}"
 echo "================================"
 
-# Run the evaluation directly
-PYTHONPATH="/dev/shm/pkgs:/home/user:$PYTHONPATH" python3 /home/user/eval/evaluate.py \
+# Use pre-installed packages from /home/user/.local
+PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH" python3 /home/user/eval/evaluate.py \
     --model "$MODEL" \
-    --scores-output "scoring/scores.json" \
+    --scores-output "scoring/intermediate/comet_scores.json" \
     --output-dir "scoring/predictions" \
     $([ -n "$LP" ] && echo "--lp $LP" || true)
 
 echo ""
-echo "Evaluation complete. Results written to scoring/scores.json"
+echo "Evaluation complete. Results written to scoring/intermediate/comet_scores.json"
