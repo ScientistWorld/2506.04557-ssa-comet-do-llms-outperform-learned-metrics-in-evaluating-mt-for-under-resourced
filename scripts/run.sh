@@ -19,6 +19,7 @@ export PYTHONPATH="$PKGS_DIR:/home/user:$PYTHONPATH"
 # Ensure HF_HOME uses workspace cache so models load correctly
 export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
 export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
+export COMET_CACHE_DIR="/home/user/.hf_cache"
 
 echo "=========================================="
 echo "SSA-COMET Reproduction Job"
@@ -49,18 +50,9 @@ echo "  SSA-MTE: $LP_COUNT language pairs"
 echo ""
 echo "[Setup] Checking models..."
 if [ -f "checkpoints/ssa_comet_mtl/checkpoints/model.ckpt" ]; then
-    echo "  ssa_comet_mtl: present"
+    echo "  ssa_comet_mtl: present ($(du -sh checkpoints/ssa_comet_mtl 2>/dev/null | cut -f1))"
 else
     echo "  ssa_comet_mtl: MISSING"
-fi
-
-# Check encoder
-echo ""
-echo "[Setup] Checking encoder..."
-if [ -f "checkpoints/afro_xlmr/pytorch_model.bin" ]; then
-    echo "  AfroXLM-R: present"
-else
-    echo "  AfroXLM-R: MISSING"
 fi
 
 # Run full reproduction
