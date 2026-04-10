@@ -23,13 +23,11 @@ from scipy.stats import spearmanr, pearsonr
 # Import from eval/ (these are standalone modules)
 from eval.data_loader import load_ssa_mte_test
 from eval.comet_inference import run_comet_model
-from eval.baseline_metrics import compute_bleu, compute_chrf
 
 
 def evaluate_on_lp(
     lp: str,
     model_name: str,
-    src_lang: str,
     test_data: List[Dict],
     output_path: Optional[str] = None
 ) -> Dict:
@@ -39,7 +37,6 @@ def evaluate_on_lp(
     Args:
         lp: Language pair name (e.g., "eng-amh")
         model_name: COMET model name or path
-        src_lang: Source language code
         test_data: List of test examples with src, mt, ref, z_score
         output_path: Optional path to save predictions
 
@@ -80,28 +77,6 @@ def evaluate_on_lp(
 
     print(f"  {lp} - Spearman: {spearman_r:.3f}, Pearson: {pearson_r:.3f}")
 
-    # Compute baseline metrics (BLEU, ChrF++) for comparison
-    bleu_scores = []
-    chrf_scores = []
-    for item in test_data:
-        bleu = compute_bleu(item["mt"], item["ref"])
-        chrf = compute_chrf(item["mt"], item["ref"])
-        bleu_scores.append(bleu)
-        chrf_scores.append(chrf)
-
-    bleu_scores = np.array(bleu_scores)
-    chrf_scores = np.array(chrf_scores)
-
-    if np.std(bleu_scores) > 1e-8:
-        bleu_spearman, _ = spearmanr(bleu_scores, human_scores)
-    else:
-        bleu_spearman = 0.0
-
-    if np.std(chrf_scores) > 1e-8:
-        chrf_spearman, _ = spearmanr(chrf_scores, human_scores)
-    else:
-        chrf_spearman = 0.0
-
     # Prepare predictions for saving
     predictions = []
     for i, item in enumerate(test_data):
@@ -112,8 +87,6 @@ def evaluate_on_lp(
             "ref": item["ref"],
             "human_zscore": float(human_scores[i]),
             "comet_score": float(comet_scores[i]),
-            "bleu": float(bleu_scores[i]),
-            "chrf": float(chrf_scores[i]),
         })
 
     result = {
@@ -122,8 +95,6 @@ def evaluate_on_lp(
         "pearson_r": float(pearson_r),
         "spearman_p": float(spearman_p),
         "pearson_p": float(pearson_p),
-        "bleu_spearman": float(bleu_spearman),
-        "chrf_spearman": float(chrf_spearman),
         "n_samples": len(test_data),
         "predictions": predictions,
     }
@@ -144,26 +115,17 @@ def main():
                         help="Language pair to evaluate (default: all)")
     parser.add_argument("--output-dir", default="scoring/predictions",
                         help="Directory to save predictions")
-    parser.add_argument("--scores-output", default="scoring/scores.json",
+    parser.add_argument("--scores-output", default="scoring/intermediate/comet_scores.json",
                         help="Output path for scores.json")
     parser.add_argument("--subset", default=None,
                         help="Evaluate on a subset of LPs (comma-separated)")
     args = parser.parse_args()
 
     # Language pairs from the paper's main evaluation (11 LPs with test sets)
-    # These match the LPs in Table 3 of the paper
     ALL_LPS = [
         "eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
         "eng-twi", "eng-yor", "fra-ewe", "fra-wol", "por-vmw", "por-nya"
     ]
-
-    # Map LP to source language
-    LP_SOURCE = {
-        "eng-amh": "eng", "eng-hau": "eng", "eng-kik": "eng", "eng-kin": "eng",
-        "eng-luo": "eng", "eng-twi": "eng", "eng-yor": "eng",
-        "fra-ewe": "fra", "fra-wol": "fra",
-        "por-vmw": "por", "por-nya": "por",
-    }
 
     # Determine which LPs to evaluate
     if args.lp:
@@ -182,12 +144,9 @@ def main():
     all_results = {}
     spearman_list = []
     pearson_list = []
-    bleu_spearman_list = []
-    chrf_spearman_list = []
 
     for lp in lps:
         print(f"\n[{lp}]")
-        src_lang = LP_SOURCE.get(lp, lp.split("-")[0])
 
         # Load test data
         try:
@@ -203,14 +162,12 @@ def main():
             continue
 
         output_path = os.path.join(args.output_dir, f"{lp}_predictions.json")
-        result = evaluate_on_lp(lp, args.model, src_lang, test_data, output_path)
+        result = evaluate_on_lp(lp, args.model, test_data, output_path)
         all_results[lp] = result
 
         if "error" not in result:
             spearman_list.append(result["spearman_r"])
             pearson_list.append(result["pearson_r"])
-            bleu_spearman_list.append(result["bleu_spearman"])
-            chrf_spearman_list.append(result["chrf_spearman"])
 
     # Compute averages
     print("\n" + "=" * 60)
@@ -220,16 +177,14 @@ def main():
     if spearman_list:
         avg_spearman = np.mean(spearman_list)
         avg_pearson = np.mean(pearson_list)
-        avg_bleu_spearman = np.mean(bleu_spearman_list)
-        avg_chrf_spearman = np.mean(chrf_spearman_list)
 
         print(f"\nSSA-COMET ({args.model}):")
         print(f"  Average Spearman: {avg_spearman:.3f}")
         print(f"  Average Pearson:  {avg_pearson:.3f}")
-        print(f"\nBLEU:")
-        print(f"  Average Spearman: {avg_bleu_spearman:.3f}")
-        print(f"\nChrF++:")
-        print(f"  Average Spearman: {avg_chrf_spearman:.3f}")
+        print(f"\n  Per-LP results:")
+        for lp, result in all_results.items():
+            if "error" not in result:
+                print(f"    {lp}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}")
 
     # Write scores.json in the same format as reference.json
     # so automated comparison works
@@ -241,7 +196,7 @@ def main():
         }
     }
 
-    # Add per-LP COMET results (useful for diagnostics)
+    # Add per-LP COMET results
     for lp, result in all_results.items():
         if "error" not in result:
             scores["experiments"]["ssa_mte_mte"]["results"][f"ssa_comet_{lp}"] = {
@@ -258,18 +213,8 @@ def main():
             "pearson_r": float(avg_pearson),
         }
 
-        # Also add baseline entries for comparison
-        scores["experiments"]["ssa_mte_mte"]["results"]["bleu_baseline"] = {
-            "type": "baseline",
-            "spearman_r": float(avg_bleu_spearman),
-            "pearson_r": 0.0,
-        }
-        scores["experiments"]["ssa_mte_mte"]["results"]["chrf_baseline"] = {
-            "type": "baseline",
-            "spearman_r": float(avg_chrf_spearman),
-            "pearson_r": 0.0,
-        }
-
+    # Ensure parent directories exist
+    os.makedirs(os.path.dirname(args.scores_output) or ".", exist_ok=True)
     with open(args.scores_output, "w") as f:
         json.dump(scores, f, indent=2)
 

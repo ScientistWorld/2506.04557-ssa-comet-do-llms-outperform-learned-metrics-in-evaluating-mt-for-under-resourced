@@ -1,144 +1,47 @@
-# PRIMARY: Rocky Linux 9 via yum bootstrap (no Docker Hub)
-# FALLBACK: If yum fails, worker should fall back to docker bootstrap
-#   with debian:bookworm and retry after Docker Hub rate limit reset.
+# Apptainer definition file for SSA-COMET reproduction.
 #
 # Build:  apptainer build container.sif container.def
 #
-# The container packages everything a scientist agent needs to work on
-# this paper's task. The agent's workspace is bind-mounted at /home/user
-# at runtime — it is NOT baked into the container.
+# The workspace is bind-mounted at /home/user at runtime — NOT baked into container.
+# Python packages at /home/user/.local are pre-installed on GPFS (accessible on compute nodes).
 #
 # Security boundary:
-#   - solution/ NEVER enters the container
-#   - Only training data and test features are included
-#
-# *** IMPORTANT ***
-# Python packages (torch, transformers, etc.) go in setup.sh, NOT here.
-# Only OS-level packages (apt-get) belong in %post.
+#   - method/ NEVER enters the container
+#   - Only base OS + CUDA + Python runtime are included
 
-# --- Rocky Linux 9 base + Python 3.12 + NVIDIA CUDA 12.1 ---
-# Strategy: Use yum bootstrap (no Docker Hub needed!) to avoid DH rate limits
-# Rocky Linux mirrors are standard HTTP, NOT rate-limited like Docker Hub
-# CUDA runtime provided by host (--nv flag mounts host CUDA libs)
-# Python packages installed via setup.sh on the compute node (not at build time)
-Bootstrap: yum
-OSVersion: 9
-MirrorURL: http://dl.rockylinux.org/vault/rocky
+# Use nvidia/cuda runtime image as base — small (~500MB) and well-maintained
+# CUDA runtime provided by this image; host NVIDIA driver mounted via --nv flag at runtime
+Bootstrap: docker
+From: nvidia/cuda:12.1.0-runtime-ubuntu22.04
 
 %post
     export DEBIAN_FRONTEND=noninteractive
     export LC_ALL=en_US.UTF-8
     export LANG=en_US.UTF-8
 
-    # Enable EPEL for Python 3.12
-    dnf install -y epel-release 2>&1 | tail -3
+    # Install Python 3.12 and basic tools
+    apt-get update && apt-get install -y --no-install-recommends \
+        python3.12 python3.12-dev python3.12-distutils \
+        curl wget git nano vim-tiny less gnupg2 ca-certificates \
+        locales software-properties-common \
+        && rm -rf /var/lib/apt/lists/*
 
-    # Install Python 3.12 from EPEL
-    dnf install -y python3.12 python3.12-devel python3.12-pip 2>&1 | tail -3
-    alternatives --set python3 /usr/bin/python3.12 2>/dev/null || ln -sf /usr/bin/python3.12 /usr/bin/python3 || true
+    # Set Python 3.12 as default
+    ln -sf /usr/bin/python3.12 /usr/bin/python3
+    ln -sf /usr/bin/python3.12 /usr/bin/python3.10 2>/dev/null || true
 
-    # Install basic tools (no CUDA at build time — host CUDA mounted via --nv at runtime)
-    dnf install -y curl wget git nano vim gnupg2 ca-certificates less 2>&1 | tail -3
-
-    # Create mount points
-    mkdir -p /home/user/data /home/user/checkpoints /home/user/scoring
+    # Ensure Python can find pre-installed packages on GPFS
+    # (packages are at /home/user/.local, mounted from host GPFS)
+    mkdir -p /home/user
     chmod 755 /home/user
-
-
-    # --- Merged from setup.sh ---
-    pip install --break-system-packages uv 2>/dev/null || pip install uv 2>/dev/null || true
-    export UV_SYSTEM_PYTHON=1 UV_BREAK_SYSTEM_PACKAGES=1
-    # Environment setup script — verifies Python packages and data on compute node.
-    #
-    # This script runs inside the CONTAINER on the compute node.
-    #
-    # Packages and data are pre-installed at /home/user/.local and /home/user/data
-    # (on GPFS, accessible from compute nodes). This script verifies they work.
-    
-    set -e
-    
-    echo "=== SSA-COMET Environment Setup ==="
-    
-    # Use pre-installed packages from /home/user/.local (GPFS)
-    PKGS_DIR="/home/user/.local"
-    export PYTHONPATH="$PKGS_DIR:$PYTHONPATH"
-    export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
-    export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
-    
-    # Test if packages work; if not, reinstall
-    echo "[Setup] Testing pre-installed packages..."
-    if python3 -c "import torch; print('  torch:', torch.__version__)" 2>/dev/null; then
-        echo "  Using pre-installed packages from /home/user/.local"
-    else
-        echo "  Pre-installed packages incompatible, reinstalling with pip..."
-        uv pip install --target "$PKGS_DIR" --upgrade \
-            torch --index-url https://download.pytorch.org/whl/cu121 \
-            numpy scipy scikit-learn transformers datasets huggingface_hub sentencepiece \
-            unbabel-comet sacrebleu \
-            2>&1 | tail -5
-    fi
-    
-    echo ""
-    echo "[Setup] Packages verified:"
-    python3 -c "import numpy; print('  numpy:', numpy.__version__)"
-    python3 -c "import torch; print('  torch:', torch.__version__)"
-    python3 -c "import transformers; print('  transformers:', transformers.__version__)"
-    python3 -c "import comet; print('  comet: OK')"
-    python3 -c "import sacrebleu; print('  sacrebleu:', sacrebleu.__version__)"
-    
-    # Step 1: Verify SSA-MTE dataset (already on GPFS at /home/user/data/SSA-MTE)
-    echo "[1/2] Verifying SSA-MTE dataset..."
-    python3 -c "
-    import os
-    
-    LPS = [
-        ('eng-amh', 'Amharic'), ('eng-hau', 'Hausa'), ('eng-kik', 'Kikuyu'),
-        ('eng-kin', 'Kinyarwanda'), ('eng-luo', 'Luo'), ('eng-twi', 'Twi'),
-        ('eng-yor', 'Yoruba'), ('fra-ewe', 'Ewe'), ('fra-wol', 'Wolof'),
-        ('por-vmw', 'Emakhuwa'), ('por-nya', 'Nyanja'),
-    ]
-    
-    missing = 0
-    for lp, lang in LPS:
-        test_file = f'data/SSA-MTE/{lp}/test.jsonl'
-        if os.path.exists(test_file) and os.path.getsize(test_file) > 1000:
-            print(f'  {lp}: OK ({os.path.getsize(test_file)/1024:.0f} KB)')
-        else:
-            print(f'  MISSING: {lp}')
-            missing += 1
-    if missing > 0:
-        raise RuntimeError(f'{missing} LPs missing data!')
-    else:
-        print(f'  All 11 LPs present.')
-    " 2>&1
-    
-    # Step 2: Verify model checkpoints
-    echo ""
-    echo "[2/2] Verifying model checkpoints..."
-    python3 -c "
-    import os
-    
-    files = {
-        'checkpoints/ssa_comet_mtl/checkpoints/model.ckpt': 'SSA-COMET-MTL',
-        'checkpoints/afro_xlmr/model.safetensors': 'AfroXLM-R (safetensors)',
-        'checkpoints/afro_xlmr/tokenizer.json': 'AfroXLM-R tokenizer',
-    }
-    for path, name in files.items():
-        if os.path.exists(path) and os.path.getsize(path) > 1000:
-            size_mb = os.path.getsize(path) / 1024 / 1024
-            print(f'  {name}: OK ({size_mb:.0f} MB)')
-        else:
-            raise RuntimeError(f'MISSING: {name} at {path}')
-    print('  All checkpoints present.')
-    " 2>&1
-    
-    echo ""
-    echo "=== Setup complete ==="
 
 %environment
     export HOME=/home/user
+    export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
     export PYTHONUNBUFFERED=1
+    export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
+    export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
+    export COMET_CACHE_DIR="/home/user/.hf_cache"
     export LANG=en_US.UTF-8
     export LC_ALL=en_US.UTF-8
-    # CUDA_HOME will be detected from host at runtime via --nv flag
-
+    # CUDA auto-detected from host via --nv flag

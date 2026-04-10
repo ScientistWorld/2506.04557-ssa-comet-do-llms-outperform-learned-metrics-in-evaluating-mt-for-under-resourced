@@ -10,45 +10,32 @@ set -e
 
 echo "=== SSA-COMET Environment Setup ==="
 
-# Use pre-installed packages from /home/user/.local (GPFS)
+# Pre-installed packages are at /home/user/.local on GPFS
 PKGS_DIR="/home/user/.local"
 export PYTHONPATH="$PKGS_DIR:$PYTHONPATH"
 export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
 export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
 
-# Test if packages work; if not, reinstall
-echo "[Setup] Testing pre-installed packages..."
-if python3 -c "import torch; print('  torch:', torch.__version__)" 2>/dev/null; then
-    echo "  Using pre-installed packages from /home/user/.local"
-else
-    echo "  Pre-installed packages incompatible, reinstalling with pip..."
-    pip install --target "$PKGS_DIR" --upgrade \
-        torch --index-url https://download.pytorch.org/whl/cu121 \
-        numpy scipy scikit-learn transformers datasets huggingface_hub sentencepiece \
-        unbabel-comet sacrebleu \
-        2>&1 | tail -5
-fi
-
-echo ""
-echo "[Setup] Packages verified:"
+# Verify packages
+echo "[Setup] Verifying packages..."
 python3 -c "import numpy; print('  numpy:', numpy.__version__)"
+python3 -c "import scipy; print('  scipy:', scipy.__version__)"
 python3 -c "import torch; print('  torch:', torch.__version__)"
 python3 -c "import transformers; print('  transformers:', transformers.__version__)"
 python3 -c "import comet; print('  comet: OK')"
 python3 -c "import sacrebleu; print('  sacrebleu:', sacrebleu.__version__)"
 
-# Step 1: Verify SSA-MTE dataset (already on GPFS at /home/user/data/SSA-MTE)
-echo "[1/2] Verifying SSA-MTE dataset..."
+# Verify data
+echo ""
+echo "[Setup] Verifying SSA-MTE dataset..."
 python3 -c "
 import os
-
 LPS = [
     ('eng-amh', 'Amharic'), ('eng-hau', 'Hausa'), ('eng-kik', 'Kikuyu'),
     ('eng-kin', 'Kinyarwanda'), ('eng-luo', 'Luo'), ('eng-twi', 'Twi'),
     ('eng-yor', 'Yoruba'), ('fra-ewe', 'Ewe'), ('fra-wol', 'Wolof'),
     ('por-vmw', 'Emakhuwa'), ('por-nya', 'Nyanja'),
 ]
-
 missing = 0
 for lp, lang in LPS:
     test_file = f'data/SSA-MTE/{lp}/test.jsonl'
@@ -59,19 +46,17 @@ for lp, lang in LPS:
         missing += 1
 if missing > 0:
     raise RuntimeError(f'{missing} LPs missing data!')
-else:
-    print(f'  All 11 LPs present.')
-" 2>&1
+print(f'  All 11 LPs present.')
+"
 
-# Step 2: Verify model checkpoints
+# Verify model checkpoints
 echo ""
-echo "[2/2] Verifying model checkpoints..."
+echo "[Setup] Verifying model checkpoints..."
 python3 -c "
 import os
-
 files = {
     'checkpoints/ssa_comet_mtl/checkpoints/model.ckpt': 'SSA-COMET-MTL',
-    'checkpoints/afro_xlmr/model.safetensors': 'AfroXLM-R (safetensors)',
+    'checkpoints/afro_xlmr/model.safetensors': 'AfroXLM-R',
     'checkpoints/afro_xlmr/tokenizer.json': 'AfroXLM-R tokenizer',
 }
 for path, name in files.items():
@@ -81,7 +66,7 @@ for path, name in files.items():
     else:
         raise RuntimeError(f'MISSING: {name} at {path}')
 print('  All checkpoints present.')
-" 2>&1
+"
 
 echo ""
 echo "=== Setup complete ==="
