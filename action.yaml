@@ -1,8 +1,8 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: done
+action: pending
 gpus: 1
 test: false
-milestone: method_runs
-notes: "Stopped after 10 container build failures. Implementation complete and verified on CPU. Blocked by Docker Hub rate limit on HPC cluster IP."
+milestone: none
+notes: ""
