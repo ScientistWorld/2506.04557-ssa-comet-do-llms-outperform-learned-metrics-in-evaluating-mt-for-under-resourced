@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed duplicate ln command in container.def %post. Docker base image cached. Python 3.12 via deadsnakes PPA. GPU job: SSA-COMET-MTL inference on all 11 LPs."
+notes: "Memory-safe GPU job: 100 samples per LP, batch_size=8. Inline Python to avoid subprocess overhead. Produces scoring/scores.json with baseline + SSA-COMET results. Job fc05743e-de0 died with SIGKILL (OOM or timeout)."
