@@ -2,4 +2,4 @@ action: submit
 gpus: 0
 test: false
 milestone: method_runs
-notes: "CPU-only job (gpus: 0, no --nv flag). Forces CPU by unsetting CUDA_VISIBLE_DEVICES + torch.cuda.is_available = lambda: False. All 11 LPs, 100 samples. GPU jobs kept dying with SIGKILL. CPU works on login node (~5min per LP with 50 samples). Estimated: ~100min for 100 samples/LP."
+notes: "Minimal diagnostic: write Python to file (no heredoc), force CPU before PyTorch import. 7-step pipeline to pinpoint exact SIGKILL location. Previous jobs die before producing output (overlay.img mount + Python imports?)."
