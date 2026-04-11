@@ -1,27 +1,30 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Build:  apptainer build container.sif container.def
-#
-# The build host copies the workspace so container.def and container.sif are
-# in the same directory. Use "container.sif" (no prefix) which resolves from
-# wherever the build runs.
-#
-# The pre-built SIF contains Ubuntu 22.04 + Python 3 + essential tools.
-# Python packages from /home/user/.local (GPFS) are available at job runtime.
+# Uses library:bootstrap to pull Ubuntu 22.04 from Sylabs library.
+# Python 3.12 and packages are pre-installed at /home/user/.local (GPFS).
 
-Bootstrap: localimage
-From: container.sif
+Bootstrap: library
+From: ubuntu:22.04
 
 %post
-    mkdir -p /home/user
-    chmod 755 /home/user
+    # Install Python 3.12 from deadsnakes PPA (matches /home/user/.local packages)
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq software-properties-common > /dev/null 2>&1 || true
+    apt-get install -y -qq locales > /dev/null 2>&1 || true
+    locale-gen en_US.UTF-8 2>/dev/null || true
+    add-apt-repository -y ppa:deadsnakes/ppa 2>/dev/null || true
+    apt-get update -qq
+    apt-get install -y -qq python3.12 python3.12-venv > /dev/null 2>&1
+    ln -sf /usr/bin/python3.12 /usr/bin/python3
+    ln -sf /usr/bin/python3.12 /usr/bin/python3.12
 
 %environment
     export HOME=/home/user
     export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
     export PYTHONUNBUFFERED=1
-    export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
-    export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
-    export COMET_CACHE_DIR="/home/user/.hf_cache"
+    export HF_HOME="${HF_HOME:-/home/user/shared/hf_cache}"
+    export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/shared/hf_cache}"
+    export COMET_CACHE_DIR="/home/user/shared/hf_cache"
     export LANG=en_US.UTF-8
     export LC_ALL=en_US.UTF-8

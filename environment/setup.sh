@@ -1,15 +1,15 @@
 #!/bin/bash
 # Environment setup — runs inside container at build time.
-# Minimal: just verify the container is usable. Packages from /home/user/.local are
-# verified at job runtime (run.sh), not here.
+# Minimal: verify packages are available at /home/user/.local (GPFS).
+# Python 3.12 is installed in the container via container.def %post.
 
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
-echo "Base image: /home/user/environment/container.sif (pre-built)"
+echo "Base image: library:ubuntu:22.04 with Python 3.12"
 echo "Python packages: /home/user/.local (verified at job runtime)"
 
-# Verify Python exists in base image
+# Verify Python exists
 python3 --version
 
 echo "=== Setup complete ==="
