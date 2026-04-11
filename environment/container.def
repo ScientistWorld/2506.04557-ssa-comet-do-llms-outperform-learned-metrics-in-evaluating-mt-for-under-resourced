@@ -1,45 +1,27 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
+# Uses pre-built container.sif as local image — avoids Docker Hub extraction quota.
+# The pre-built SIF contains Ubuntu 22.04 + Python 3.10 + essential tools.
+# Python packages are in /home/user/.local (GPFS) at runtime.
+#
 # Build:  apptainer build container.sif container.def
-#
-# The workspace is bind-mounted at /home/user at runtime — NOT baked into container.
-# Python packages at /home/user/.local are pre-installed on GPFS (accessible on compute nodes).
-#
-# Security boundary:
-#   - method/ NEVER enters the container
-#   - Only base OS + CUDA + Python runtime are included
+#   (This re-builds using the existing SIF as base, should be fast.)
 
-# Use Ubuntu 22.04 as base — Docker Hub has remaining quota for this image.
-# CUDA runtime libraries are installed via NVIDIA's apt repository in %post.
-# Host NVIDIA driver is mounted via --nv flag at runtime.
-Bootstrap: docker
-From: ubuntu:22.04
+Bootstrap: localimage
+From: /home/user/environment/container.sif
 
 %post
-    export DEBIAN_FRONTEND=noninteractive
-    export LC_ALL=en_US.UTF-8
-    export LANG=en_US.UTF-8
-
-    # Skip apt-get update to avoid disk quota issues in overlay.
-    # The Ubuntu 22.04 base image has sufficiently current package lists.
-    # Only install essential tools needed at runtime.
-    apt-get install -y --no-install-recommends \
-        python3 python3-dev python3-distutils curl wget git \
-        ca-certificates locales \
-        && rm -rf /var/lib/apt/lists/*
-
-    # Ensure /home/user is accessible (workspace bind-mounted at runtime)
+    # No apt operations needed — base image is fully set up.
+    # Just ensure /home/user is accessible.
     mkdir -p /home/user
     chmod 755 /home/user
 
 %environment
     export HOME=/home/user
-    # .pth file adds /home/user/.local to sys.path automatically at Python startup
-    export PYTHONPATH="/home/user/.local:${PYTHONPATH:-}"
+    export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
     export PYTHONUNBUFFERED=1
     export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
     export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
     export COMET_CACHE_DIR="/home/user/.hf_cache"
     export LANG=en_US.UTF-8
     export LC_ALL=en_US.UTF-8
-    # CUDA auto-detected from host via --nv flag
