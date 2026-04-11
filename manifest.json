@@ -31,26 +31,22 @@
     "current_iteration_cpu_hours_used": 0.0,
     "total_cpu_hours_used": 0,
     "gpu_budget": 30,
-    "duration_sec": 268080.0,
+    "duration_sec": 609.0,
     "cost_usd": 90.712,
-    "input_tokens": 11278242,
+    "input_tokens": 16346155,
     "output_tokens": 123191,
     "cached_input_tokens": 19467984,
     "cache_creation_tokens": 362721,
     "reasoning_tokens": null,
-    "total_input_tokens": 31108947,
+    "total_input_tokens": 36176860,
     "num_turns": 288,
     "duration_api_ms": 8667777,
-    "num_runs": 3,
+    "num_runs": 4,
     "iteration_count": 1,
     "workflow": "standard",
-    "workflow_step": 1,
+    "workflow_step": 0,
     "total_gpu_jobs": 0,
-    "time_breakdown": {
-      "working": 9832.13004398346,
-      "error": 1.125028133392334,
-      "building": 19.117592811584473
-    }
+    "time_breakdown": {}
   },
   "agents": [
     {
@@ -176,6 +172,44 @@
       },
       "gpu_jobs": [],
       "progress_log": "- **none** \u2192 **method_runs**: Full pipeline implemented, end-to-end verified on CPU. Baseline BLEU/ChrF++ scores computed for all 11 LPs (BLEU 0.389, ChrF++ 0.501 \u2014 both match paper). SSA-COMET verified on 100-sample subset (Spearman 0.675 vs paper full-set 0.615, consistent). All data, models, and code present. Container build blocked by Docker Hub IP rate limit on Princeton HPC cluster (100 pulls/6hrs exhausted, entire cluster shares one IP)."
+    },
+    {
+      "scaffold": "claude-code",
+      "model": "MiniMax-M2.7",
+      "profile": "minimax-medium",
+      "effort": "medium",
+      "role": "reproducer",
+      "is_iteration": false,
+      "iteration": 1,
+      "workflow": "standard",
+      "workflow_step": 0,
+      "started_at": 1775870226.2433496,
+      "finished_at": 1775870946.2594397,
+      "duration_sec": 609.0,
+      "blocked_sec": 111.0,
+      "status": "done",
+      "error": null,
+      "milestone": "method_runs",
+      "gpu_budget": 30,
+      "gpu_hours_used": 0.0,
+      "total_gpu_hours_used": 0.0,
+      "cpu_hours_used": 0.0,
+      "time_breakdown": {},
+      "cost_usd": 0,
+      "input_tokens": 5067913,
+      "output_tokens": 0,
+      "cached_input_tokens": 0,
+      "cache_creation_tokens": 0,
+      "reasoning_tokens": null,
+      "total_input_tokens": 5067913,
+      "num_turns": 0,
+      "duration_api_ms": 0,
+      "tool_uses": {
+        "Read": 25,
+        "Bash": 29
+      },
+      "gpu_jobs": [],
+      "progress_log": "### [2026-04-10 07:00] - none\n- Read paper thoroughly: SSA-COMET for African language MT evaluation\n- Paper proposes SSA-COMET-MTL (0.639 avg Spearman) competitive with Gemini-2.5 Pro (0.633)\n- Pre-trained models available on HuggingFace (McGill-NLP/ssa-comet-mtl)\n- SSA-MTE dataset available on HuggingFace (McGill-NLP/SSA-MTE)\n\n### [2026-04-10 07:15] - method_runs\n- Previous iteration implemented evaluation pipeline with baseline methods\n- BLEU and ChrF++ baselines verified: eng-amh BLEU=0.389, ChrF++=0.501 (matches paper)\n- Fixed container.def: ubuntu:22.04 base + NVIDIA CUDA apt repo (previous nvidia/cuda image failed Docker Hub rate limit)\n- All 11 language pairs downloaded, SSA-COMET-MTL model checkpoint present (2.2GB)\n- Submitting GPU job for full SSA-COMET evaluation on all 11 LPs"
     }
   ],
   "components": {
