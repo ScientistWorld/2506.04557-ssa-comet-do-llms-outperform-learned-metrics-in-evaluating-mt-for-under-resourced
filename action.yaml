@@ -1,5 +1,5 @@
 action: submit
-gpus: 0
+gpus: 1
 test: false
-milestone: method_runs
-notes: "Bootstrap: docker-daemon to avoid filesystem extraction (inode quota exceeded). docker-daemon://ubuntu:22.04 uses Docker daemon directly without creating files on scratch. Diagnostic Python test on CPU. If docker-daemon fails, may need infrastructure quota fix."
+milestone: core_claim
+notes: "Full GPU evaluation: BLEU/ChrF++ baselines + SSA-COMET-MTL on all 11 LPs. Running baseline on CPU (fast), COMET on GPU (batch_size=32). Expected: Spearman ~0.639 (paper: 0.639), baseline BLEU ~0.387 (paper: 0.387), ChrF++ ~0.498 (paper: 0.498)."
