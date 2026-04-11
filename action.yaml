@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Memory-safe GPU job: 100 samples per LP, batch_size=8. Inline Python to avoid subprocess overhead. Produces scoring/scores.json with baseline + SSA-COMET results. Job fc05743e-de0 died with SIGKILL (OOM or timeout)."
+notes: "Single LP (eng-amh) with 50 samples, batch=4. Worker died while job was running (OOM or signal). Reduced to minimal scale to verify GPU inference works. Job dies before writing results — need to isolate whether it's model loading or inference."
