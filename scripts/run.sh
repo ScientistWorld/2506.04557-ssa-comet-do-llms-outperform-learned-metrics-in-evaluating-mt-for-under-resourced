@@ -1,104 +1,143 @@
 #!/bin/bash
-# Memory-safe GPU job: process ONE LP at a time with checkpointing.
-# Run eng-amh (first LP) with 50 samples to verify method works.
-# Each successful LP writes intermediate results for later merge.
+# CPU-based evaluation: all 11 LPs, 50 samples each.
+# CPU is proven to work. ~5 min per LP expected.
+# Total: ~55 min for all 11 LPs (within 1-hour test limit).
 
 set -e
 
 cd /home/user
 
-PKGS_DIR="/home/user/.local"
-export PYTHONPATH="$PKGS_DIR:/home/user:$PYTHONPATH"
-export HF_HOME="${HF_HOME:-/home/user/shared/hf_cache}"
-export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/shared/hf_cache}"
+export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
+export HF_HOME="/home/user/shared/hf_cache"
+export TRANSFORMERS_CACHE="/home/user/shared/hf_cache"
 export COMET_CACHE_DIR="/home/user/shared/hf_cache"
 
 echo "=========================================="
-echo "SSA-COMET GPU Evaluation (Single LP)"
+echo "SSA-COMET CPU Evaluation (All 11 LPs)"
 echo "=========================================="
 
-echo "[Setup] Python: $(python3 --version)"
-python3 -c "import torch; print('  CUDA:', torch.cuda.is_available(), '| GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'N/A')"
-python3 -c "import numpy, scipy, sacrebleu; from comet import load_from_checkpoint; print('  All packages: OK')"
-
-echo ""
-echo "[Data/Model check]"
-ls -la data/SSA-MTE/eng-amh/test.jsonl 2>/dev/null && echo "  eng-amh test: OK"
-ls -la checkpoints/ssa_comet_mtl/checkpoints/model.ckpt 2>/dev/null && echo "  ssa_comet_mtl: OK"
-
-# Process ONE LP only — eng-amh is representative
-LP="eng-amh"
-SAMPLES=50
-BATCH=4
-
+python3 --version
 mkdir -p scoring/predictions scoring/intermediate
 
-echo ""
-echo "[COMET] Processing $LP with $SAMPLES samples (batch=$BATCH)..."
+SAMPLES=50
+MODEL="/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
 
-python3 << PYEOF
-import json, sys, os, numpy as np
+echo "Processing 11 LPs, $SAMPLES samples each (CPU mode)"
+echo "=" * 60
+
+python3 -c "
+import json, sys, os, time, gc
 sys.path.insert(0, '/home/user')
 sys.path.insert(0, '/home/user/.local')
 
+import numpy as np
+import torch
 from scipy.stats import spearmanr, pearsonr
 from eval.data_loader import load_ssa_mte_test
 from eval.comet_inference import run_comet_model
 
-LP = "$LP"
-SAMPLES = int("$SAMPLES")
-BATCH = int("$BATCH")
-MODEL = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
+LPS = [
+    'eng-amh', 'eng-hau', 'eng-kik', 'eng-kin', 'eng-luo',
+    'eng-twi', 'eng-yor', 'fra-ewe', 'fra-wol', 'por-vmw', 'por-nya'
+]
 
-print(f"Loading test data for {LP}...")
-data = load_ssa_mte_test(LP)
-print(f"  Got {len(data)} samples")
+all_results = {}
+sr_list, pr_list = [], []
 
-# Sample
-np.random.seed(42)
-idx = np.random.choice(len(data), min(SAMPLES, len(data)), replace=False)
-sample = [data[i] for i in idx]
-print(f"  Sampled {len(sample)} for evaluation")
+for lp in LPS:
+    print(f'\n[{lp}]')
+    t0 = time.time()
+    try:
+        data = load_ssa_mte_test(lp)
+    except Exception as e:
+        print(f'  ERROR: {e}')
+        all_results[lp] = {'error': str(e)}
+        continue
 
-# COMET input
-comet_data = [{"src": d["src"], "mt": d["mt"], "ref": d["ref"]} for d in sample]
-print(f"Running COMET model (batch={BATCH})...")
+    np.random.seed(42)
+    idx = np.random.choice(len(data), min($SAMPLES, len(data)), replace=False)
+    sample = [data[i] for i in idx]
+    print(f'  {len(data)} total, sampled {len(sample)}')
 
-scores = run_comet_model(MODEL, comet_data, batch_size=BATCH, gpus=1)
-if scores is None:
-    print("FATAL: COMET inference failed")
-    sys.exit(1)
+    comet_data = [{'src': d['src'], 'mt': d['mt'], 'ref': d['ref']} for d in sample]
+    print(f'  Running COMET (batch=8, CPU)...')
+    scores = run_comet_model('$MODEL', comet_data, batch_size=8, gpus=0)
 
-human = np.array([d["z_score"] for d in sample])
-sr, _ = spearmanr(scores, human)
-pr, _ = pearsonr(scores, human)
+    elapsed = time.time() - t0
+    if scores is None:
+        print(f'  FAILED ({elapsed:.0f}s)')
+        all_results[lp] = {'error': 'failed', 'elapsed': elapsed}
+        continue
 
-print(f"\n{LP} RESULTS (n={len(sample)}):")
-print(f"  Spearman: {sr:.3f}")
-print(f"  Pearson:  {pr:.3f}")
+    human = np.array([d['z_score'] for d in sample])
+    sr, _ = spearmanr(scores, human)
+    pr, _ = pearsonr(scores, human)
+    print(f'  Spearman={sr:.3f}, Pearson={pr:.3f} ({elapsed:.0f}s)')
 
-# Write LP result
-lp_result = {
-    "experiments": {
-        "ssa_mte_mte": {
-            "results": {
-                f"ssa_comet_{LP}": {
-                    "type": "proposed",
-                    "spearman_r": float(sr),
-                    "pearson_r": float(pr),
-                }
-            }
-        }
+    all_results[lp] = {'spearman_r': float(sr), 'pearson_r': float(pr), 'n': len(sample), 'elapsed': elapsed}
+    sr_list.append(sr)
+    pr_list.append(pr)
+
+# Write COMET scores
+if sr_list:
+    avg_sr = float(np.mean(sr_list))
+    avg_pr = float(np.mean(pr_list))
+    print(f'\nAverage: Spearman={avg_sr:.3f}, Pearson={avg_pr:.3f}')
+
+    cs = {'experiments': {'ssa_mte_mte': {'results': {}}}}
+    cs['experiments']['ssa_mte_mte']['results']['ssa_comet_mtl'] = {
+        'type': 'proposed', 'spearman_r': avg_sr, 'pearson_r': avg_pr
     }
-}
-with open(f"scoring/intermediate/comet_lp_{LP}.json", "w") as f:
-    json.dump(lp_result, f)
+    for lp, res in all_results.items():
+        if 'error' not in res:
+            cs['experiments']['ssa_mte_mte']['results'][f'ssa_comet_{lp}'] = {
+                'type': 'proposed',
+                'spearman_r': res['spearman_r'],
+                'pearson_r': res['pearson_r'],
+            }
+    with open('scoring/intermediate/comet_scores.json', 'w') as f:
+        json.dump(cs, f, indent=2)
 
-print(f"\nWritten: scoring/intermediate/comet_lp_{LP}.json")
-print("DONE")
-PYEOF
+    # Merge with baseline
+    scores = {'experiments': {'ssa_mte_mte': {'results': {}}}}
+    km = {'bleu_baseline': 'bleu', 'chrf_baseline': 'chrf++'}
+    def dm(base, ov):
+        for k, v in ov.items():
+            if k not in base: base[k] = v
+            elif 'results' in v and 'results' in base[k]: base[k]['results'].update(v['results'])
+        return base
+    def rk(o):
+        if isinstance(o, dict):
+            if 'results' in o:
+                for ok, nk in km.items():
+                    if ok in o['results'] and nk not in o['results']:
+                        o['results'][nk] = o['results'].pop(ok)
+            for v in o.values(): rk(v)
+        elif isinstance(o, list):
+            for x in o: rk(x)
 
-echo ""
-echo "=========================================="
-echo "Single LP job complete!"
+    if os.path.exists('scoring/intermediate/baseline_scores.json'):
+        with open('scoring/intermediate/baseline_scores.json') as f: bd = json.load(f)
+        rk(bd)
+        if 'experiments' in bd: scores['experiments'] = dm(scores['experiments'], bd['experiments'])
+        else: scores['experiments'] = dm(scores['experiments'], bd)
+        print('  + baseline merged')
+    if os.path.exists('scoring/intermediate/comet_scores.json'):
+        with open('scoring/intermediate/comet_scores.json') as f: cd = json.load(f)
+        if 'experiments' in cd: scores['experiments'] = dm(scores['experiments'], cd['experiments'])
+        else: scores['experiments'] = dm(scores['experiments'], cd)
+        print('  + COMET merged')
+    with open('scoring/scores.json', 'w') as f: json.dump(scores, f, indent=2)
+    print(f'  => scoring/scores.json')
+
+    print('\n=== Results ===')
+    for exp, edata in scores.get('experiments', {}).items():
+        for method, res in edata.get('results', {}).items():
+            sr = res.get('spearman_r', 'N/A')
+            pr = res.get('pearson_r', 'N/A')
+            print(f'  [{res.get(\"type\",\"?\")}] {method}: Spearman={sr:.3f if isinstance(sr,float) else sr}')
+
+print('\nDONE')
+"
+
 echo "=========================================="
