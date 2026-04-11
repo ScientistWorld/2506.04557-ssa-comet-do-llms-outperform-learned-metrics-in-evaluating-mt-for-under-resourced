@@ -15,8 +15,8 @@ echo "=========================================="
 echo "SSA-COMET Full Evaluation (GPU)"
 echo "=========================================="
 
-# Setup environment (packages pre-installed at /home/user/.local on GPFS)
-export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
+# Packages are installed in the container at build time
+export PYTHONPATH="/home/user:$PYTHONPATH"
 export HF_HOME="${HF_HOME:-/home/user/shared/hf_cache}"
 export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/shared/hf_cache}"
 export COMET_CACHE_DIR="/home/user/shared/hf_cache"
@@ -32,7 +32,6 @@ echo ""
 echo "[1/3] Running baseline methods (BLEU + ChrF++)..."
 python3 -c "
 import sys
-sys.path.insert(0, '/home/user/.local')
 sys.path.insert(0, '/home/user')
 
 import numpy as np
@@ -96,7 +95,6 @@ echo "[2/3] Running SSA-COMET-MTL on all 11 LPs (GPU)..."
 
 python3 -c "
 import sys, os, json
-sys.path.insert(0, '/home/user/.local')
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
