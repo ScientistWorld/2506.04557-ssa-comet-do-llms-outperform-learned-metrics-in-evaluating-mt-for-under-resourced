@@ -1,29 +1,34 @@
 #!/bin/bash
 # CPU-only job: all 11 LPs, 100 samples each.
-# CPU-only (gpus: 0) to use CPU partition nodes.
-# Previous GPU jobs died because CUDA operations trigger SIGKILL.
-# CPU inference is proven to work on login node (~5min per LP with 50 samples).
+# FORCE CPU mode: unset CUDA_VISIBLE_DEVICES so PyTorch can't use GPU.
+# GPU jobs consistently die with SIGKILL. CPU works on login node.
+# Estimate: ~100min total (100 samples * 11 LPs * ~1min per batch of 8).
 
 set -e
 
 cd /home/user
 
+# CRITICAL: Force CPU-only by hiding all GPUs from PyTorch
+unset CUDA_VISIBLE_DEVICES
+unset GPU_DEVICE_ORDINAL
 export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
 export HF_HOME="/home/user/shared/hf_cache"
 export TRANSFORMERS_CACHE="/home/user/shared/hf_cache"
 export COMET_CACHE_DIR="/home/user/shared/hf_cache"
 
 echo "=========================================="
-echo "SSA-COMET CPU Evaluation (All 11 LPs)"
+echo "SSA-COMET CPU Evaluation (Forced CPU)"
 echo "=========================================="
 
 python3 --version
+python3 -c "import torch; print('CUDA available:', torch.cuda.is_available())"
+
 mkdir -p scoring/predictions scoring/intermediate
 
 SAMPLES=100
 MODEL="/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
 
-echo "Processing 11 LPs, $SAMPLES samples each (CPU mode)"
+echo "Processing 11 LPs, $SAMPLES samples each (forced CPU)"
 echo "=" * 60
 
 python3 -c "
@@ -33,6 +38,10 @@ sys.path.insert(0, '/home/user/.local')
 
 import numpy as np
 import torch
+# Double-check: disable CUDA in PyTorch
+torch.cuda.is_available = lambda: False
+torch.cuda.device_count = lambda: 0
+
 from scipy.stats import spearmanr, pearsonr
 from eval.data_loader import load_ssa_mte_test
 from eval.comet_inference import run_comet_model
