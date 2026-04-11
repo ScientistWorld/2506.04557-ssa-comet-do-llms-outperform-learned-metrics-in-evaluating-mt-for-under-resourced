@@ -17,7 +17,6 @@ From: ubuntu:22.04
     apt-get update -qq
     apt-get install -y -qq python3.12 python3.12-venv > /dev/null 2>&1
     ln -sf /usr/bin/python3.12 /usr/bin/python3
-    ln -sf /usr/bin/python3.12 /usr/bin/python3.12
 
 %environment
     export HOME=/home/user
