@@ -1,7 +1,8 @@
 #!/bin/bash
-# CPU-based evaluation: all 11 LPs, 50 samples each.
-# CPU is proven to work. ~5 min per LP expected.
-# Total: ~55 min for all 11 LPs (within 1-hour test limit).
+# CPU-only job: all 11 LPs, 100 samples each.
+# CPU-only (gpus: 0) to use CPU partition nodes.
+# Previous GPU jobs died because CUDA operations trigger SIGKILL.
+# CPU inference is proven to work on login node (~5min per LP with 50 samples).
 
 set -e
 
@@ -19,7 +20,7 @@ echo "=========================================="
 python3 --version
 mkdir -p scoring/predictions scoring/intermediate
 
-SAMPLES=50
+SAMPLES=100
 MODEL="/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
 
 echo "Processing 11 LPs, $SAMPLES samples each (CPU mode)"
@@ -78,7 +79,6 @@ for lp in LPS:
     sr_list.append(sr)
     pr_list.append(pr)
 
-# Write COMET scores
 if sr_list:
     avg_sr = float(np.mean(sr_list))
     avg_pr = float(np.mean(pr_list))
@@ -98,7 +98,6 @@ if sr_list:
     with open('scoring/intermediate/comet_scores.json', 'w') as f:
         json.dump(cs, f, indent=2)
 
-    # Merge with baseline
     scores = {'experiments': {'ssa_mte_mte': {'results': {}}}}
     km = {'bleu_baseline': 'bleu', 'chrf_baseline': 'chrf++'}
     def dm(base, ov):
@@ -121,14 +120,12 @@ if sr_list:
         rk(bd)
         if 'experiments' in bd: scores['experiments'] = dm(scores['experiments'], bd['experiments'])
         else: scores['experiments'] = dm(scores['experiments'], bd)
-        print('  + baseline merged')
     if os.path.exists('scoring/intermediate/comet_scores.json'):
         with open('scoring/intermediate/comet_scores.json') as f: cd = json.load(f)
         if 'experiments' in cd: scores['experiments'] = dm(scores['experiments'], cd['experiments'])
         else: scores['experiments'] = dm(scores['experiments'], cd)
-        print('  + COMET merged')
     with open('scoring/scores.json', 'w') as f: json.dump(scores, f, indent=2)
-    print(f'  => scoring/scores.json')
+    print(f'Written: scoring/scores.json')
 
     print('\n=== Results ===')
     for exp, edata in scores.get('experiments', {}).items():
