@@ -2,13 +2,15 @@
   "experiments": {
     "ssa_mte_mte": {
       "results": {
-        "bleu_baseline": {
+        "bleu": {
           "type": "baseline",
-          "spearman_r": 0.38860242870880357
+          "spearman_r": 0.38860242870880357,
+          "pearson_r": 0.33590271976584896
         },
-        "chrf_baseline": {
+        "chrf++": {
           "type": "baseline",
-          "spearman_r": 0.5010389238746483
+          "spearman_r": 0.5010389238746483,
+          "pearson_r": 0.521154826544218
         }
       }
     }

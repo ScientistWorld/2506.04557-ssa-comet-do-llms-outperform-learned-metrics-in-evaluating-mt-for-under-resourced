@@ -1,8 +1,5 @@
-# IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
-# Do NOT sleep, poll, or wait for jobs. The system reads this file
-# only after your turn ends. Sleeping blocks the entire pipeline.
 action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Full SSA-COMET GPU eval on 11 LPs. Bootstrap: localimage with pre-built container.sif (8705-byte dummy SIF). Baseline BLEU/ChrF++ verified. SSA-COMET-MTL inference → scoring/scores.json. Using bare filename 'container.sif' for localimage From: path."
+notes: "Fixed duplicate ln command in container.def %post. Docker base image cached. Python 3.12 via deadsnakes PPA. GPU job: SSA-COMET-MTL inference on all 11 LPs."
