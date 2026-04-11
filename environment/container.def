@@ -20,22 +20,16 @@ From: ubuntu:22.04
     export LC_ALL=en_US.UTF-8
     export LANG=en_US.UTF-8
 
-    # Install Python 3.12 and basic tools
+    # Install basic tools
     apt-get update && apt-get install -y --no-install-recommends \
-        python3.12 python3.12-dev python3.12-distutils \
+        python3 python3-dev python3-distutils \
         curl wget git nano vim-tiny less gnupg2 ca-certificates \
-        locales software-properties-common \
+        locales \
         && rm -rf /var/lib/apt/lists/*
 
-    # Set Python 3.12 as default
-    ln -sf /usr/bin/python3.12 /usr/bin/python3
-    ln -sf /usr/bin/python3.12 /usr/bin/python3.10 2>/dev/null || true
-
-    # Install CUDA runtime libraries from NVIDIA's developer repository
-    # This provides libcurand, libcudart, libnvrtc, etc. (needed for PyTorch CUDA support)
-    apt-get update && apt-get install -y --no-install-recommends \
-        cuda-libraries-12-1 cuda-libraries-dev-12-1 \
-        && rm -rf /var/lib/apt/lists/*
+    # Add .local packages to Python path so pre-installed packages are found
+    # The .local directory is on GPFS and mounted alongside /home/user at runtime
+    echo 'import site; site.addsitedir("/home/user/.local")' > /usr/lib/python3/dist-packages/local.pth
 
     # Ensure /home/user is accessible (workspace bind-mounted at runtime)
     mkdir -p /home/user
