@@ -13,9 +13,14 @@
 ### [2026-04-10 07:15] - method_runs
 - Previous iteration implemented evaluation pipeline with baseline methods
 - BLEU and ChrF++ baselines verified: eng-amh BLEU=0.389, ChrF++=0.501 (matches paper)
-- Fixed container.def: ubuntu:22.04 base + NVIDIA CUDA apt repo (previous nvidia/cuda image failed Docker Hub rate limit)
 - All 11 language pairs downloaded, SSA-COMET-MTL model checkpoint present (2.2GB)
-- Submitting GPU job for full SSA-COMET evaluation on all 11 LPs
+
+### [2026-04-11] - method_runs (iteration 2)
+- Previous GPU job failed: container build tried python3.12 packages that don't exist in Ubuntu 22.04
+- Fixed container.def: use system Python 3 from Ubuntu 22.04 + /home/user/.local via .pth file
+- Fixed setup.sh: remove Python package verification (overlay can't access GPFS .local during container setup)
+- Baseline BLEU=0.389, ChrF++=0.501 verified on eng-amh (matches paper: 0.387, 0.498)
+- Ready for GPU job to run SSA-COMET-MTL inference on all 11 LPs
 
 ## Stop Justification
 
