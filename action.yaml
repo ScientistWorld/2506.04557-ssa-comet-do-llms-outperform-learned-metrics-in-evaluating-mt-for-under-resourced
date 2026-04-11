@@ -1,5 +1,5 @@
 action: submit
 gpus: 1
 test: false
-milestone: core_claim
-notes: "Fixed container.def: docker bootstrap instead of library (library remote unavailable on build host). Full GPU evaluation: BLEU/ChrF++ + SSA-COMET-MTL on all 11 LPs."
+milestone: method_runs
+notes: "Fixed: container now installs Python 3.12 + all packages at build time. Previous job failed (Python 3.10 vs 3.12 mismatch). Full GPU evaluation: baselines + SSA-COMET-MTL on all 11 LPs."
