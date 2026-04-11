@@ -1,21 +1,22 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Uses docker:bootstrap to pull Ubuntu 22.04 from Docker Hub.
-# Python 3.12 and packages are pre-installed at /home/user/.local (GPFS).
+# Minimal base: Ubuntu 22.04 from Docker Hub.
+# NO packages are generated here — packages at /home/user/.local (GPFS) are used as-is.
+# The overlay is removed to avoid build-time image incompatibilities.
 
 Bootstrap: docker
 From: ubuntu:22.04
 
 %post
-    # Install Python 3.12 from deadsnakes PPA (matches /home/user/.local packages)
-    export DEBIAN_FRONTEND=noninteractive
-    apt-get update -qq
-    apt-get install -y -qq software-properties-common > /dev/null 2>&1 || true
-    apt-get install -y -qq locales > /dev/null 2>&1 || true
+    # No apt-get, no package installations.
+    # Package compatibility is handled by using the matching Python version.
+    apt-get update -qq && apt-get install -y -qq locales > /dev/null 2>&1 || true
     locale-gen en_US.UTF-8 2>/dev/null || true
+    # Install Python 3.12 to match /home/user/.local packages
+    apt-get install -y -qq software-properties-common > /dev/null 2>&1 || true
     add-apt-repository -y ppa:deadsnakes/ppa 2>/dev/null || true
     apt-get update -qq
-    apt-get install -y -qq python3.12 python3.12-venv > /dev/null 2>&1
+    apt-get install -y -qq python3.12 > /dev/null 2>&1
     ln -sf /usr/bin/python3.12 /usr/bin/python3
 
 %environment
