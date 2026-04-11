@@ -1,5 +1,5 @@
 action: submit
 gpus: 1
-test: false
+test: true
 milestone: method_runs
-notes: "Single LP (eng-amh) with 50 samples, batch=4. Worker died while job was running (OOM or signal). Reduced to minimal scale to verify GPU inference works. Job dies before writing results — need to isolate whether it's model loading or inference."
+notes: "CPU-only job: all 11 LPs, 50 samples each. GPU jobs keep dying with SIGKILL at run_comet_model() on H200. CPU is proven to work (~5min/LP). ~55min total within 1-hour test limit. Fallback: non-test 24h job if this times out."
