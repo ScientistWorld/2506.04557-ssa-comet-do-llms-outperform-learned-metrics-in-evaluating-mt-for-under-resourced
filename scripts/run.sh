@@ -5,7 +5,6 @@
 #   1. Baseline methods (BLEU, ChrF++) on all 11 LPs
 #   2. SSA-COMET-MTL on all 11 LPs (GPU inference)
 #   3. Merge into scoring/scores.json
-#   4. Validate results
 
 set -e
 
@@ -15,7 +14,8 @@ echo "=========================================="
 echo "SSA-COMET Full Evaluation (GPU)"
 echo "=========================================="
 
-# Packages are installed in the container at build time
+# Use packages from /usr/local (installed in container overlay)
+# Don't use /home/user/.local from GPFS as it may have version mismatches
 export PYTHONPATH="/home/user:$PYTHONPATH"
 export HF_HOME="${HF_HOME:-/home/user/shared/hf_cache}"
 export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/shared/hf_cache}"
@@ -23,7 +23,8 @@ export COMET_CACHE_DIR="/home/user/shared/hf_cache"
 export PYTHONUNBUFFERED=1
 
 echo "Python: $(python3 --version)"
-echo "CUDA: $(python3 -c 'import torch; print(torch.cuda.is_available())')"
+echo "Python executable: $(which python3)"
+python3 -c "import torch; print('CUDA available:', torch.cuda.is_available()); print('GPU count:', torch.cuda.device_count() if torch.cuda.is_available() else 0)"
 
 mkdir -p scoring/predictions scoring/intermediate
 
@@ -46,7 +47,6 @@ ALL_LPS = [
 
 bleu_spearman_list, chrf_spearman_list = [], []
 bleu_pearson_list, chrf_pearson_list = [], []
-per_lp = {}
 
 for lp in ALL_LPS:
     print(f'  {lp}...')
@@ -65,7 +65,6 @@ for lp in ALL_LPS:
     chrf_spearman_list.append(chrf_s)
     bleu_pearson_list.append(bleu_p)
     chrf_pearson_list.append(chrf_p)
-    per_lp[lp] = {'bleu': bleu_s, 'chrf++': chrf_s}
 
 import json
 avg_bleu_s = float(np.mean(bleu_spearman_list))
@@ -163,7 +162,7 @@ echo ""
 echo "[3/3] Merging results into scoring/scores.json..."
 
 python3 -c "
-import json
+import json, os
 
 KEY_MAP = {'bleu_baseline': 'bleu', 'chrf_baseline': 'chrf++'}
 
@@ -195,13 +194,13 @@ scores_file = 'scoring/scores.json'
 
 scores = {'experiments': {'ssa_mte_mte': {'results': {}}}}
 
-if __import__('os').path.exists(baseline_file):
+if os.path.exists(baseline_file):
     with open(baseline_file) as f:
         data = json.load(f)
     remap_keys(data)
     scores['experiments'] = deep_merge(scores.get('experiments', {}), data.get('experiments', {}))
 
-if __import__('os').path.exists(comet_file):
+if os.path.exists(comet_file):
     with open(comet_file) as f:
         data = json.load(f)
     scores['experiments'] = deep_merge(scores.get('experiments', {}), data.get('experiments', {}))

@@ -1,7 +1,7 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
 # Uses docker bootstrap to pull Ubuntu 22.04 from Docker Hub.
-# Python 3.12 is installed at build time; packages are installed at build time too.
+# Python 3.12 is installed; packages go to /usr/local (overlay-persistent).
 
 Bootstrap: docker
 From: ubuntu:22.04
@@ -16,22 +16,28 @@ From: ubuntu:22.04
     apt-get clean
     rm -rf /var/lib/apt/lists/*
 
+    # Install uv for fast package installation
+    curl -LsSf https://astral.sh/uv/install.sh | sh
+    export PATH="/root/.local/bin:$PATH"
+
     # Set Python 3.12 as default
     update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.12 1
     update-alternatives --install /usr/bin/python python /usr/bin/python3.12 1
 
-    # Install required Python packages
+    # Install required Python packages to /usr/local (overlay-persistent, not bind-mounted)
+    # Using --system and --break-system-packages to install to dist-packages
     python3 -m pip install --break-system-packages --upgrade pip
     python3 -m pip install --break-system-packages \
-        torch \
-        numpy \
-        scipy \
-        transformers \
-        datasets \
-        unbabel-comet \
-        sacrebleu \
-        sentencepiece \
-        sentence-transformers
+        numpy scipy transformers datasets sentencepiece sentence-transformers
+
+    # Install unbabel-comet (includes torch)
+    python3 -m pip install --break-system-packages unbabel-comet
+
+    # Install sacrebleu
+    python3 -m pip install --break-system-packages sacrebleu
+
+    # Verify Python version
+    python3 --version
 
 %environment
     export HOME=/home/user
