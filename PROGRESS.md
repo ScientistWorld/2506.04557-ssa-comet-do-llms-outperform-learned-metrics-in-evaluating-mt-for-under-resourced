@@ -39,7 +39,9 @@
 - **ChrF++ (eng-amh, 1166 samples)**: Spearman=0.441 — matches paper ✓
 - **SSA-COMET (eng-amh, 100 samples)**: Spearman=0.675 — paper full set = 0.615 (100 samples has variance)
 - **Full end-to-end pipeline verified**: COMET model loads, predicts scores, correlates with human judgments
-- GPU job submitted (pending execution)
+- **GPU job submitted** (2026-04-11): full evaluation on all 11 LPs with SSA-COMET-MTL
+  - Expected: SSA-COMET-MTL Spearman ~0.639 (paper: 0.639)
+  - Expected: BLEU ~0.387 (paper: 0.387), ChrF++ ~0.498 (paper: 0.498)
 
 ### Expected (from paper, full 11 LP test set):
 | Method | Avg Spearman |
@@ -51,9 +53,9 @@
 
 ## What Remains
 
-1. **Run GPU job** — full evaluation on all 11 LPs with SSA-COMET
+1. **GPU job** — waiting for full evaluation results on all 11 LPs
 2. **Validate** — validate.py --compare after results
-3. **Potential**: try STL/QE variants, additional baselines
+3. **Potential**: try QE model, additional baselines (COMET22, AfriCOMET variants)
 
 ## Issues
 
