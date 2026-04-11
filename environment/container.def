@@ -1,23 +1,11 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Minimal base: Ubuntu 22.04 from Docker Hub.
-# NO packages are generated here — packages at /home/user/.local (GPFS) are used as-is.
-# The overlay is removed to avoid build-time image incompatibilities.
+# Minimal: just use Docker Hub Ubuntu 22.04 base.
+# Python packages come from the overlay.img mount which includes Python 3.12.
+# No %post needed if overlay provides the Python environment.
 
 Bootstrap: docker
 From: ubuntu:22.04
-
-%post
-    # No apt-get, no package installations.
-    # Package compatibility is handled by using the matching Python version.
-    apt-get update -qq && apt-get install -y -qq locales > /dev/null 2>&1 || true
-    locale-gen en_US.UTF-8 2>/dev/null || true
-    # Install Python 3.12 to match /home/user/.local packages
-    apt-get install -y -qq software-properties-common > /dev/null 2>&1 || true
-    add-apt-repository -y ppa:deadsnakes/ppa 2>/dev/null || true
-    apt-get update -qq
-    apt-get install -y -qq python3.12 > /dev/null 2>&1
-    ln -sf /usr/bin/python3.12 /usr/bin/python3
 
 %environment
     export HOME=/home/user
