@@ -1,9 +1,9 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Uses library bootstrap to pull Ubuntu 22.04 from Docker Hub.
+# Uses docker bootstrap to pull Ubuntu 22.04 from Docker Hub.
 # Packages pre-installed at /home/user/.local (GPFS) accessible at job runtime.
 
-Bootstrap: library
+Bootstrap: docker
 From: ubuntu:22.04
 
 %post
