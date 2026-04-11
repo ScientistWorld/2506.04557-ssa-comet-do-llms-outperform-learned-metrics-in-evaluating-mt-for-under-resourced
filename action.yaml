@@ -1,5 +1,5 @@
 action: submit
-gpus: 1
-test: true
+gpus: 0
+test: false
 milestone: method_runs
-notes: "CPU-only job: all 11 LPs, 50 samples each. GPU jobs keep dying with SIGKILL at run_comet_model() on H200. CPU is proven to work (~5min/LP). ~55min total within 1-hour test limit. Fallback: non-test 24h job if this times out."
+notes: "CPU-only job (gpus: 0, no --nv flag). Forces CPU by unsetting CUDA_VISIBLE_DEVICES + torch.cuda.is_available = lambda: False. All 11 LPs, 100 samples. GPU jobs kept dying with SIGKILL. CPU works on login node (~5min per LP with 50 samples). Estimated: ~100min for 100 samples/LP."
