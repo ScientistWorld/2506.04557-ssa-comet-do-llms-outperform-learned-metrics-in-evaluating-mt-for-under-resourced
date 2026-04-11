@@ -1,18 +1,18 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Uses pre-built container.sif as local image — avoids Docker Hub extraction quota.
-# The pre-built SIF contains Ubuntu 22.04 + Python 3.10 + essential tools.
-# Python packages are in /home/user/.local (GPFS) at runtime.
-#
 # Build:  apptainer build container.sif container.def
-#   (This re-builds using the existing SIF as base, should be fast.)
+#
+# The build host copies the workspace so container.def and container.sif are
+# in the same directory. Use "container.sif" (no prefix) which resolves from
+# wherever the build runs.
+#
+# The pre-built SIF contains Ubuntu 22.04 + Python 3 + essential tools.
+# Python packages from /home/user/.local (GPFS) are available at job runtime.
 
 Bootstrap: localimage
-From: /home/user/environment/container.sif
+From: container.sif
 
 %post
-    # No apt operations needed — base image is fully set up.
-    # Just ensure /home/user is accessible.
     mkdir -p /home/user
     chmod 755 /home/user
 
