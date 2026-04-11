@@ -2,4 +2,4 @@ action: submit
 gpus: 0
 test: false
 milestone: method_runs
-notes: "Minimal diagnostic: write Python to file (no heredoc), force CPU before PyTorch import. 7-step pipeline to pinpoint exact SIGKILL location. Previous jobs die before producing output (overlay.img mount + Python imports?)."
+notes: "Bootstrap: docker-daemon to avoid filesystem extraction (inode quota exceeded). docker-daemon://ubuntu:22.04 uses Docker daemon directly without creating files on scratch. Diagnostic Python test on CPU. If docker-daemon fails, may need infrastructure quota fix."
