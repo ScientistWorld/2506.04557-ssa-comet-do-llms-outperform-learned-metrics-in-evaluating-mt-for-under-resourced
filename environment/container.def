@@ -1,10 +1,10 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Minimal: just use Docker Hub Ubuntu 22.04 base.
-# Python packages come from the overlay.img mount which includes Python 3.12.
-# No %post needed if overlay provides the Python environment.
+# Uses docker-daemon bootstrap to avoid filesystem extraction (inode quota).
+# Assumes Docker daemon on build host has the Ubuntu 22.04 image.
+# Packages at /home/user/.local (GPFS) mounted at job runtime.
 
-Bootstrap: docker
+Bootstrap: docker-daemon
 From: ubuntu:22.04
 
 %environment
