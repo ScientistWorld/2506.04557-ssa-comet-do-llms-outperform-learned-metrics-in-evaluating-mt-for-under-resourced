@@ -1,9 +1,9 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Uses library:bootstrap to pull Ubuntu 22.04 from Sylabs library.
+# Uses docker:bootstrap to pull Ubuntu 22.04 from Docker Hub.
 # Python 3.12 and packages are pre-installed at /home/user/.local (GPFS).
 
-Bootstrap: library
+Bootstrap: docker
 From: ubuntu:22.04
 
 %post
