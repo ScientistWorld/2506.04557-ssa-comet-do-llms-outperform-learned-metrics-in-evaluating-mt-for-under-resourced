@@ -27,9 +27,10 @@ From: ubuntu:22.04
         locales \
         && rm -rf /var/lib/apt/lists/*
 
-    # Add .local packages to Python path so pre-installed packages are found
-    # The .local directory is on GPFS and mounted alongside /home/user at runtime
-    echo 'import site; site.addsitedir("/home/user/.local")' > /usr/lib/python3/dist-packages/local.pth
+    # Create a .pth file that adds /home/user/.local to sys.path at runtime
+    # This is evaluated when Python starts in the container (after workspace is mounted)
+    echo '/home/user/.local' > /usr/lib/python3/dist-packages/ssa_local.pth
+    echo '# sitecustomize adds .local on import' > /usr/lib/python3/dist-packages/ssa_sitecustomize.py 2>/dev/null || true
 
     # Ensure /home/user is accessible (workspace bind-mounted at runtime)
     mkdir -p /home/user
@@ -37,7 +38,8 @@ From: ubuntu:22.04
 
 %environment
     export HOME=/home/user
-    export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
+    # .pth file adds /home/user/.local to sys.path automatically at Python startup
+    export PYTHONPATH="/home/user/.local:${PYTHONPATH:-}"
     export PYTHONUNBUFFERED=1
     export HF_HOME="${HF_HOME:-/home/user/.hf_cache}"
     export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/.hf_cache}"
