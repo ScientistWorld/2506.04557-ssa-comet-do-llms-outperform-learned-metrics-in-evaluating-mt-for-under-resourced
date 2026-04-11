@@ -1,11 +1,17 @@
 # Apptainer definition file for SSA-COMET reproduction.
 #
-# Uses docker-daemon bootstrap to avoid filesystem extraction (inode quota).
-# Assumes Docker daemon on build host has the Ubuntu 22.04 image.
-# Packages at /home/user/.local (GPFS) mounted at job runtime.
+# Uses library bootstrap to pull Ubuntu 22.04 from Docker Hub.
+# Packages pre-installed at /home/user/.local (GPFS) accessible at job runtime.
 
-Bootstrap: docker-daemon
+Bootstrap: library
 From: ubuntu:22.04
+
+%post
+    # Ensure Python 3 is available
+    apt-get update
+    apt-get install -y python3 python3-venv python3-dev
+    apt-get clean
+    rm -rf /var/lib/apt/lists/*
 
 %environment
     export HOME=/home/user

@@ -6,8 +6,8 @@
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
-echo "Base image: library:ubuntu:22.04 with Python 3.12"
-echo "Python packages: /home/user/.local (verified at job runtime)"
+echo "Base image: ubuntu:22.04"
+echo "Python packages: /home/user/.local (GPFS, verified at job runtime)"
 
 # Verify Python exists
 python3 --version
