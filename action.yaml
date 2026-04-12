@@ -1,5 +1,5 @@
 action: submit
-gpus: 1
-test: false
+gpus: 0
+test: true
 milestone: method_runs
-notes: "Fixed: container now installs Python 3.12 + all packages at build time. Previous job failed (Python 3.10 vs 3.12 mismatch). Full GPU evaluation: baselines + SSA-COMET-MTL on all 11 LPs."
+notes: "Diagnostic job: identify Python paths on compute nodes, understand package import failure."
