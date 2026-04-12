@@ -7,18 +7,23 @@ set -e
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
-# Set up Python packages directory
-export UV_SYSTEM_PYTHON=1
-export UV_BREAK_SYSTEM_PACKAGES=1
+# Install numpy and scipy from PyPI first (not on PyTorch index)
+echo "Installing numpy..."
+pip3 install --no-cache-dir --index-url https://pypi.org/simple/ numpy
 
-# Install packages using pip (pip3 works in container runtime, not during build)
-pip3 install --no-cache-dir \
-    numpy scipy \
-    torch --index-url https://download.pytorch.org/whl/cu121 \
-    transformers datasets sentencepiece \
-    sacrebleu
+echo "Installing scipy..."
+pip3 install --no-cache-dir --index-url https://pypi.org/simple/ scipy
 
-# Install unbabel-comet (includes comet library)
+# Install torch from PyTorch index (GPU support)
+echo "Installing torch..."
+pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu121
+
+# Install remaining packages
+echo "Installing transformers, datasets, sentencepiece, sacrebleu..."
+pip3 install --no-cache-dir transformers datasets sentencepiece sacrebleu
+
+# Install unbabel-comet
+echo "Installing unbabel-comet..."
 pip3 install --no-cache-dir unbabel-comet
 
 echo "=== Verifying installations ==="
