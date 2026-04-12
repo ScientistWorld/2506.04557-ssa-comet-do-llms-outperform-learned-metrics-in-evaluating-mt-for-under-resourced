@@ -608,14 +608,13 @@ The target is to reproduce SSA-COMET MTL's Spearman correlation of ~0.639.
 
 </details>
 
+### Iteration 1: MiniMax-M2.7
+- **Milestone**: `method_runs` | **Status**: done
+- **GPU**: 0.1h
+- **Jobs**: 6 total (0 completed, 6 failed)
 
----
-
-# Reproduction Milestones
-
-**Current: method_runs**
-
-## Progress Log
+<details>
+<summary>Progress Log</summary>
 
 ### [2026-04-10] - none
 - Read paper thoroughly: SSA-COMET for African language MT evaluation
@@ -636,6 +635,14 @@ The target is to reproduce SSA-COMET MTL's Spearman correlation of ~0.639.
 - Expected: SSA-COMET-MTL Spearman ~0.639 (paper: 0.639)
 - Expected: BLEU Spearman ~0.387 (paper: 0.387), ChrF++ ~0.498 (paper: 0.498)
 
-## Stop Justification
+</details>
 
-(pending GPU job completion)
+
+---
+
+# Reproduction Milestones
+
+**Current: method_runs**
+
+## Stop Justification
+- Completed at milestone `none`.

@@ -24,5 +24,4 @@
 - Expected: BLEU Spearman ~0.387 (paper: 0.387), ChrF++ ~0.498 (paper: 0.498)
 
 ## Stop Justification
-
-(pending GPU job completion)
+- Completed at milestone `none`.
