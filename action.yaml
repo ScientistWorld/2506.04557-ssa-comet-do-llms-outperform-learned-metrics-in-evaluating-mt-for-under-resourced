@@ -2,4 +2,4 @@ action: submit
 gpus: 0
 test: true
 milestone: method_runs
-notes: "Diagnostic job: identify Python paths on compute nodes, understand package import failure."
+notes: "Fixed container.def: moved locale-gen after apt-get install, moved pip installs to setup.sh. Testing container build."

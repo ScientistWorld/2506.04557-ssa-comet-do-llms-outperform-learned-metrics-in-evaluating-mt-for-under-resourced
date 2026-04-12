@@ -1,9 +1,5 @@
 # Apptainer definition file for SSA-COMET reproduction.
-# All Python packages are installed into the SIF at build time (in /usr/local).
-# NO external overlay needed at runtime.
-#
-# NOTE: /home/user/.local on GPFS must NOT be in PYTHONPATH at runtime.
-# The container provides everything it needs.
+# Base: CUDA runtime + system packages. Python packages go in setup.sh.
 
 Bootstrap: docker
 From: nvidia/cuda:12.1.0-runtime-ubuntu22.04
@@ -11,64 +7,34 @@ From: nvidia/cuda:12.1.0-runtime-ubuntu22.04
 %post
     set -e
 
-    # Set locale for UTF-8
-    echo 'en_US.UTF-8 UTF-8' > /etc/locale.gen
-    locale-gen en_US.UTF-8
-    export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
-
-    # Install Python and required system packages
+    # Install system packages
     apt-get update
     apt-get install -y --no-install-recommends \
-        python3.10 python3.10-dev python3-pip \
-        git curl wget sudo locales \
+        python3 python3-dev python3-pip \
+        git curl wget sudo \
+        locales \
         libomp-dev libomp5 \
         || true
     apt-get clean
     rm -rf /var/lib/apt/lists/*
 
-    # Install uv for fast package management
-    curl -LsSf https://astral.sh/uv/install.sh | sh
-    export PATH="/root/.local/bin:$PATH"
+    # Set locale
+    echo 'en_US.UTF-8 UTF-8' >> /etc/locale.gen
+    locale-gen en_US.UTF-8 || true
+    export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8
 
-    # Set Python 3.10 as default python3
+    # Create symlinks for python if needed
     update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.10 1 || true
     update-alternatives --install /usr/bin/python python /usr/bin/python3.10 1 || true
 
-    # Use uv to install all packages to /usr/local
-    export UV_SYSTEM_PYTHON=1 UV_BREAK_SYSTEM_PACKAGES=1
-
-    # Core scientific packages
-    /root/.local/bin/uv pip install --system numpy scipy
-
-    # Machine learning packages
-    /root/.local/bin/uv pip install --system torch --index-url https://download.pytorch.org/whl/cu121
-
-    # NLP / transformer packages
-    /root/.local/bin/uv pip install --system transformers datasets sentencepiece sentence-transformers
-
-    # COMET library
-    /root/.local/bin/uv pip install --system unbabel-comet
-
-    # Evaluation metrics
-    /root/.local/bin/uv pip install --system sacrebleu
-
-    # Verify installations
-    python3 -c "import torch; print(f'torch: {torch.__version__}')"
-    python3 -c "import numpy; print(f'numpy: {numpy.__version__}')"
-    python3 -c "import scipy; print(f'scipy: OK')"
-    python3 -c "import transformers; print(f'transformers: {transformers.__version__}')"
-    python3 -c "import sacrebleu; print(f'sacrebleu: {sacrebleu.__version__}')"
-    python3 -c "from comet import load_from_checkpoint; print('comet: OK')"
+    # Verify Python
+    python3 --version
 
 %environment
     export LANG=en_US.UTF-8
     export LC_ALL=en_US.UTF-8
     export PYTHONIOENCODING=utf-8
     export PYTHONUNBUFFERED=1
-    export PYTHONPATH="/home/user:$PYTHONPATH"
-    # Do NOT set PYTHONPATH to include /home/user/.local — packages are in the container
-    # Explicitly exclude GPFS .local from path to avoid version conflicts
-    unset PYTHONPATH
     export PATH="/usr/local/bin:$PATH"
     export HF_HOME="${HF_HOME:-/home/user/shared/hf_cache}"
     export TRANSFORMERS_CACHE="${TRANSFORMERS_CACHE:-/home/user/shared/hf_cache}"
