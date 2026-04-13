@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Debug: compare tokenization approaches (manual 2SEP vs build_inputs_with_special_tokens) on eng-amh. Pinpoint whether tokenization causes poor Spearman scores."
+notes: "Full evaluation: DirectComet with self.ff head fix. Head attribute was self.net in previous run (9f2d8ed0-23e, Spearman=0.358) which caused checkpoint key mismatch: checkpoint has estimator.ff.X but head had self.net.X, so head weights were NOT loaded. Fixed to self.ff to match checkpoint keys. Also fixed score aggregation to (s1+s2+s3)/3. Now running full evaluation on all 11 LPs."
