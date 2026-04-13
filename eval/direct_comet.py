@@ -170,11 +170,14 @@ class DirectComet:
             dropout=dropout,
         )
 
-        # Load head weights (strip "estimator." prefix — keys are "estimator.ff.X", not "head.ff.X")
+        # Load head weights (strip "estimator." prefix, map "ff." → "net." for CometHead)
         head_sd = {}
         for k, v in state_dict.items():
             if k.startswith("estimator."):
-                head_sd[k[10:]] = v
+                kk = k[10:]  # strip "estimator."
+                if kk.startswith("ff."):
+                    kk = "net." + kk[3:]  # map "ff." → "net."
+                head_sd[kk] = v
 
         missing_keys, unexpected_keys = self.head.load_state_dict(head_sd, strict=False)
         if missing_keys:
@@ -297,8 +300,8 @@ class DirectComet:
                     # Fallback: only have last_hidden_state
                     all_layers = [outputs.last_hidden_state]
 
-                if len(all_layers) != num_layers:
-                    raise ValueError(f"Expected {num_layers} layers, got {len(all_layers)}")
+                if len(all_layers) != self.num_layers:
+                    raise ValueError(f"Expected {self.num_layers} layers, got {len(all_layers)}")
 
                 # Layerwise attention: mix all layers
                 embeddings = self.layer_attn(list(all_layers), enc["attention_mask"])
