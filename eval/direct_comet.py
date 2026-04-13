@@ -282,7 +282,14 @@ class DirectComet:
 
                 # Encode
                 outputs = self.encoder(**enc)
-                all_layers = outputs.hidden_states  # tuple of (25,) tensors [batch, seq, hidden]
+                # XLMR-XL uses intermediate_hidden_states, not hidden_states
+                if hasattr(outputs, 'intermediate_hidden_states') and outputs.intermediate_hidden_states is not None:
+                    all_layers = outputs.intermediate_hidden_states
+                elif hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
+                    all_layers = outputs.hidden_states
+                else:
+                    # Fallback: only have last_hidden_state
+                    all_layers = [outputs.last_hidden_state]
 
                 # Layerwise attention: mix all layers
                 embeddings = self.layer_attn(list(all_layers), enc["attention_mask"])
