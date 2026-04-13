@@ -193,10 +193,6 @@ class DirectComet:
         print(f"  Encoder num_hidden_layers = {self.encoder.config.num_hidden_layers}")
         print(f"  Encoder hidden_size = {self.encoder.config.hidden_size}")
 
-        # Update num_layers to match actual encoder
-        self.num_layers = self.encoder.config.num_hidden_layers + 1  # +1 for embedding layer
-        self.hidden_size = self.encoder.config.hidden_size
-
         # Load checkpoint to get head and layerwise attention weights
         print(f"Loading checkpoint from {ckpt_path}...")
         sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)
@@ -207,8 +203,11 @@ class DirectComet:
             state_dict = sd
             hparams = {}
 
-        # Build layerwise attention
-        # num_layers is already set from encoder.config (line 141): num_hidden_layers + 1 for embeddings
+        # num_layers must be set before LayerwiseAttention uses it
+        self.num_layers = self.encoder.config.num_hidden_layers + 1  # +1 for embedding layer
+        self.hidden_size = self.encoder.config.hidden_size
+
+        # Build layerwise attention using self.num_layers (set above) and state_dict (set above)
         layer_transformation = hparams.get("layer_transformation", "sparsemax")
         layer_norm = hparams.get("layer_norm", False)
         # Force False: verified from checkpoint hparams.yaml that layer_norm=false
@@ -385,18 +384,32 @@ class DirectComet:
 
                 def build_concat_inputs(mt_stripped, seg_stripped, seg2_stripped=None):
                     """Build concatenated input sequence: [CLS] mt [SEP][SEP] seg [SEP][SEP] seg2 [SEP][SEP]."""
+                    max_seq_len = min(self.tokenizer.model_max_length, 512) - 2  # leave room for CLS
                     batch_size = len(mt_stripped)
                     result_ids, result_masks = [], []
 
                     for j in range(batch_size):
                         mt_ids = mt_stripped[j][0]
                         seg_ids = seg_stripped[j][0]
-                        seq = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id]
+                        seg2_ids = seg2_stripped[j][0] if seg2_stripped else []
+
+                        # Build sequence with separators
+                        num_separators = 4 if seg2_ids else 2
+                        available = max_seq_len - 1 - num_separators  # -1 for CLS, -4 or -2 for SEP tokens
+                        if seg2_ids:
+                            # Split available tokens among mt, seg, seg2
+                            per_seg = max(1, available // 3)
+                            mt_ids = mt_ids[:per_seg]
+                            seg_ids = seg_ids[:per_seg]
+                            seg2_ids = seg2_ids[:per_seg]
+                            seq = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id] + seg2_ids + [sep_id, sep_id]
+                        else:
+                            per_seg = max(1, available // 2)
+                            mt_ids = mt_ids[:per_seg]
+                            seg_ids = seg_ids[:per_seg]
+                            seq = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id]
+
                         mask = [1] * len(seq)
-                        if seg2_stripped is not None:
-                            seg2_ids = seg2_stripped[j][0]
-                            seq = seq + seg2_ids + [sep_id, sep_id]
-                            mask = mask + [1] * (len(seg2_ids) + 2)
                         result_ids.append(seq)
                         result_masks.append(mask)
 

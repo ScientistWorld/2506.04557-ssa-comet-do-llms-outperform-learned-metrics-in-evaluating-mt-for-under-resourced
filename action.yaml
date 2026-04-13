@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Cancelled comet_library approach (GPFS storage bottleneck). Back to direct_comet.py with critical fix: 3-input multi-task format [mt,src]->s1 + [mt,ref]->s2 + [mt,src,ref]->s3, summed. Previous 0.204 scores were due to using only 1 input format instead of 3."
+notes: "Critical fix: direct_comet.py had UnboundLocalError - checkpoint loading and num_layers initialization were reordered, causing state_dict/hparams to be referenced before assignment. Also fixed sequence truncation in build_concat_inputs to cap at max_position_embeddings=514. 3-input multi-task format: [mt,src]->s1 + [mt,ref]->s2 + [mt,src,ref]->s3, summed."
