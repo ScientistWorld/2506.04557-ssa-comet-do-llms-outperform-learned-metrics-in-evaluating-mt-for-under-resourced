@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Quick test: check tokenizer build_inputs_with_special_tokens behavior + comet load_from_checkpoint timing. If comet loads fast, can use it directly. If slow, need to fix tokenization mismatch in direct_comet.py."
+notes: "Debug: compare tokenization approaches (manual 2SEP vs build_inputs_with_special_tokens) on eng-amh. Pinpoint whether tokenization causes poor Spearman scores."
