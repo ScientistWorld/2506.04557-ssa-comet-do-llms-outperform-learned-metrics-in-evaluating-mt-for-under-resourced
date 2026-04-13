@@ -1,6 +1,7 @@
 #!/bin/bash
 # Environment setup — runs inside container at job startup.
 # Python packages are installed via pip.
+# Pre-downloaded CUDA wheels are in /home/user/tmp/wheels/ for fast install.
 
 set -e
 
@@ -9,42 +10,47 @@ echo "Python: $(python3 --version)"
 
 # Uninstall any pre-installed incompatible packages
 echo "Cleaning up old packages..."
-python3 -m pip uninstall -y torch transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet numpy 2>/dev/null || true
+python3 -m pip uninstall -y torch torchvision torchaudio transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet numpy 2>/dev/null || true
 
-# ── Install torch ─────────────────────────────────────────────────────────────
-# Strategy: try pip install first (CUDA then CPU), which handles compatibility
-# Better than manual wheel management since pip validates the package.
+# ── Install torch from pre-downloaded wheels ──────────────────────────────────
+# Wheels are at /home/user/tmp/wheels/ (pre-downloaded from PyTorch CDN).
+# Using local files avoids CDN timeouts for 2GB+ downloads.
 
-install_torch() {
-    local index_url="$1"
-    local desc="$2"
-    echo "Installing torch from $index_url ($desc)..."
-    if python3 -m pip install --no-cache-dir \
-        --timeout 900 \
-        "torch>=2.0" \
-        --index-url "$index_url" 2>&1; then
-        return 0
-    fi
-    return 1
-}
+WHEEL_DIR="/home/user/tmp/wheels"
+TORCH_WHEEL="$WHEEL_DIR/torch_cu118.whl"
+TORCHVISION_WHEEL="$WHEEL_DIR/torchvision_cu118.whl"
+TORCHAUDIO_WHEEL="$WHEEL_DIR/torchaudio_cu118.whl"
 
-CUDA_INDEX="https://download.pytorch.org/whl/cu121"
-CPU_INDEX="https://download.pytorch.org/whl/cpu"
-
-# Check if existing torch has CUDA
-if python3 -c "import torch; exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
-    echo "torch already has CUDA: $(python3 -c 'import torch; print(torch.__version__)')"
-elif install_torch "$CUDA_INDEX" "CUDA 12.1"; then
-    echo "CUDA torch installed: $(python3 -c 'import torch; print(torch.__version__)')"
-    # Verify CUDA works
-    if python3 -c "import torch; exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
-        echo "  CUDA detected: $(python3 -c 'import torch; print(torch.cuda.get_device_name(0))')"
-    else
-        echo "  CUDA installed but NOT detected — reinstalling..."
-        install_torch "$CUDA_INDEX" "CUDA 12.1 retry" || install_torch "$CPU_INDEX" "CPU fallback"
-    fi
+echo "Installing torch from local wheels..."
+if [ -f "$TORCH_WHEEL" ]; then
+    echo "  torch: $TORCH_WHEEL"
+    python3 -m pip install --no-cache-dir "$TORCH_WHEEL" || {
+        echo "  Local torch install failed, trying cu121 CDN..."
+        python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cu121 || true
+    }
 else
-    install_torch "$CPU_INDEX" "CPU only"
+    echo "  Local wheel not found, trying PyTorch CDN..."
+    python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cu121 || \
+    python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cu118 || \
+    python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
+fi
+
+# Install torchvision and torchaudio if available
+if [ -f "$TORCHVISION_WHEEL" ]; then
+    echo "Installing torchvision from local wheel..."
+    python3 -m pip install --no-cache-dir "$TORCHVISION_WHEEL" || true
+fi
+if [ -f "$TORCHAUDIO_WHEEL" ]; then
+    echo "Installing torchaudio from local wheel..."
+    python3 -m pip install --no-cache-dir "$TORCHAUDIO_WHEEL" || true
+fi
+
+# Verify CUDA is working
+if python3 -c "import torch; exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
+    echo "  CUDA detected: $(python3 -c 'import torch; print(torch.__version__ + " | " + torch.cuda.get_device_name(0))')"
+else
+    echo "  WARNING: CUDA not available, falling back to CPU"
+    echo "  torch: $(python3 -c 'import torch; print(torch.__version__)')"
 fi
 
 echo "=== Installing transformers, comet, and remaining packages ==="
