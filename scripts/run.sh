@@ -1,60 +1,14 @@
 #!/bin/bash
-# Full SSA-COMET evaluation — GPU with CUDA torch.
+# Full SSA-COMET evaluation.
 # Processes all 11 LPs with resumability (checkpoint after each LP).
-# Uses overlay's Python 3.12 with all packages pre-loaded.
+# Packages are installed by setup.sh.
+
+set -e
 
 cd /home/user
 
-# Find overlay Python 3.12
-# The ext3 overlay is mounted at /var/apptainer/mnt/<id>/ by Apptainer.
-# The overlay contains Python 3.12 at /usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12
-# and packages at /usr/local/lib/python3.12/site-packages/.
-# We search /var/apptainer/mnt first (ext3 overlay), then /squash-root (squashfs base).
-OVERLAY_PYTHON=""
-OVERLAY_SITE=""
-OVERLAY_ROOT=""
-
-for mp in /var/apptainer/mnt /squash-root; do
-    # Search for the nested Python 3.12 binary within each mount point
-    if [ -d "$mp" ]; then
-        found=$(find "$mp" -maxdepth 8 -name "python3.12" -type f 2>/dev/null | grep "cpython-3.12" | head -1)
-        if [ -n "$found" ]; then
-            OVERLAY_ROOT="$mp"
-            OVERLAY_PYTHON="$found"
-            # Derive site-packages: /usr/local/cpython-X.Y.Z-.../bin/python3.12 -> /usr/local/lib/python3.Y/site-packages
-            pybase=$(dirname $(dirname $(dirname "$found")))  # go up from bin/
-            OVERLAY_SITE="$pybase/lib/python3.12/site-packages"
-            break
-        fi
-    fi
-done
-
-# Fallback: try the nested path directly at common mount points
-if [ -z "$OVERLAY_PYTHON" ]; then
-    for mp in /var/apptainer/mnt /squash-root; do
-        candidate="$mp/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
-        if [ -x "$candidate" ]; then
-            OVERLAY_ROOT="$mp"
-            OVERLAY_PYTHON="$candidate"
-            OVERLAY_SITE="$mp/usr/local/lib/python3.12/site-packages"
-            break
-        fi
-    done
-fi
-
-if [ -n "$OVERLAY_PYTHON" ] && [ -d "$OVERLAY_SITE" ]; then
-    export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
-    export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
-    echo "Overlay root: $OVERLAY_ROOT"
-    echo "Using Python: $OVERLAY_PYTHON"
-else
-    echo "ERROR: Could not find overlay Python 3.12!"
-    echo "Searching filesystem for python3.12..."
-    find / -maxdepth 8 -name "python3.12" -type f 2>/dev/null | head -5
-fi
-
 echo "=========================================="
-echo "SSA-COMET Full Evaluation (GPU)"
+echo "SSA-COMET Full Evaluation"
 echo "=========================================="
 echo "Python: $(python3 --version)"
 
@@ -176,19 +130,17 @@ for lp in ALL_LPS:
 
 # Compute and save final averages
 if all_results:
-    avg_sr = np.mean([v['spearman_r'] for v in all_results.values() if 'ssa_comet_' in k for k,v in all_results.items()])
-    # Recompute properly
     sr_vals = [v['spearman_r'] for k,v in all_results.items() if k.startswith('ssa_comet_') and not k.endswith('_mtl')]
     pr_vals = [v['pearson_r'] for k,v in all_results.items() if k.startswith('ssa_comet_') and not k.endswith('_mtl')]
     if sr_vals:
         all_results['ssa_comet_mtl'] = {'type':'proposed','spearman_r':float(np.mean(sr_vals)),'pearson_r':float(np.mean(pr_vals))}
-        print(f'\\n  SSA-COMET-MTL avg: Spearman={np.mean(sr_vals):.3f}, Pearson={np.mean(pr_vals):.3f}')
+        print(f'  SSA-COMET-MTL avg: Spearman={np.mean(sr_vals):.3f}, Pearson={np.mean(pr_vals):.3f}')
 
     with open('scoring/intermediate/comet_scores.json','w') as f:
         json.dump({'experiments':{'ssa_mte_mte':{'results':all_results}}}, f, indent=2)
     print('  Comet scores saved.')
 
-    print('\\n  Per-LP Spearman:')
+    print('  Per-LP Spearman:')
     for lp in ALL_LPS:
         key = f'ssa_comet_{lp}'
         if key in all_results:
@@ -227,8 +179,11 @@ print('Results:')
 for method, results in sorted(scores.get('experiments',{}).get('ssa_mte_mte',{}).get('results',{}).items()):
     sr = results.get('spearman_r', 'N/A')
     pr = results.get('pearson_r', 'N/A')
-    ref = '(paper: 0.387)' if method=='bleu' else '(paper: 0.498)' if method=='chrf++' else '(paper: 0.639)' if method=='ssa_comet_mtl' else ''
-    print(f'  {method}: Spearman={sr:.3f if isinstance(sr,float) else sr}, Pearson={pr:.3f if isinstance(pr,float) else pr} {ref}')
+    ref_map = {'bleu':'(paper: 0.387)','chrf++':'(paper: 0.498)','ssa_comet_mtl':'(paper: 0.639)'}
+    ref = ref_map.get(method, '')
+    sr_str = f'{sr:.3f}' if isinstance(sr, float) else str(sr)
+    pr_str = f'{pr:.3f}' if isinstance(pr, float) else str(pr)
+    print(f'  {method}: Spearman={sr_str}, Pearson={pr_str} {ref}')
 "
 
 echo ""
