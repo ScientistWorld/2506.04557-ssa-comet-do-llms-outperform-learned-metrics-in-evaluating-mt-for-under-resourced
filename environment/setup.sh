@@ -1,28 +1,23 @@
 #!/bin/bash
 # Environment setup — runs inside container at job startup.
 # Python packages are installed via pip (fast, incremental installs).
-# The overlay is sometimes unavailable on compute nodes, so we install directly.
 
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
-# Install core packages that may not be in the base container
+# Install core packages
 echo "Installing core packages..."
-python3 -m pip install --quiet numpy scipy sacrebleu || true
+python3 -m pip install --quiet --no-cache-dir numpy scipy sacrebleu || true
 
-# Install torch (CPU version — faster install, avoids 8GB CUDA download timeout)
+# Install torch (CPU — avoids large CUDA download which may timeout)
 echo "Installing torch (CPU)..."
-python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu || true
+python3 -m pip install --quiet --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu || true
 
 # Install transformers and comet
-echo "Installing transformers, datasets, sentencepiece..."
-python3 -m pip install --quiet transformers datasets sentencepiece || true
-
-# Install unbabel-comet
-echo "Installing unbabel-comet..."
-python3 -m pip install --quiet unbabel-comet || true
+echo "Installing transformers and comet..."
+python3 -m pip install --quiet --no-cache-dir transformers unbabel-comet || true
 
 echo "=== Verifying installations ==="
 python3 -c "import numpy; print('numpy:', numpy.__version__)"
