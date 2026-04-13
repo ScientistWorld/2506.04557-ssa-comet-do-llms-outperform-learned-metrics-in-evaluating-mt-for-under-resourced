@@ -8,7 +8,7 @@ echo "COMPUTE NODE ENVIRONMENT DIAGNOSTIC"
 echo "=========================================="
 echo ""
 
-echo "=== Python 3 version and path ==="
+echo "=== Python 3 version ==="
 python3 --version 2>&1
 echo ""
 
