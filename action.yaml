@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Direct COMET inference bypassing unbabel-comet predict(). Loads AfroXLMR + head manually. Layerwise attention (sparsemax). CLS pooling + FF head. Fast GPU without Lightning. Added entmax. 11-LP resumable eval."
+notes: "Fixed: XLMR-XL uses intermediate_hidden_states not hidden_states. Enable output_hidden_states. Model loaded on H100 successfully. Direct inference: AfroXLMR + layerwise attention + CLS + FF head. Resumable 11-LP eval."
