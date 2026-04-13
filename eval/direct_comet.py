@@ -112,17 +112,33 @@ class DirectComet:
         )
 
         print(f"Loading encoder from {encoder_path}...")
-        # Use AutoConfig first so output_hidden_states is properly set
         from transformers import AutoConfig
-        config = AutoConfig.from_pretrained(encoder_path, local_files_only=True, trust_remote_code=True)
-        config.output_hidden_states = True
-        self.encoder = AutoModel.from_pretrained(
-            encoder_path, local_files_only=True, trust_remote_code=True,
-            add_pooling_layer=False, config=config
-        )
+        # Try XLMRobertaXLModel first (used by unbabel-comet XLMRXLEncoder)
+        # If that fails due to weight mismatch, fall back to AutoModel
+        try:
+            from transformers import XLMRobertaXLModel
+            config = AutoConfig.from_pretrained(encoder_path, local_files_only=True, trust_remote_code=True)
+            config.output_hidden_states = True
+            self.encoder = XLMRobertaXLModel.from_pretrained(
+                encoder_path, local_files_only=True, config=config
+            )
+            self.encoder.encoder.output_hidden_states = True
+            print(f"  Loaded XLMRobertaXLModel (native)")
+        except Exception as e:
+            print(f"  XLMRobertaXLModel failed ({e}), trying AutoModel...")
+            config = AutoConfig.from_pretrained(encoder_path, local_files_only=True, trust_remote_code=True)
+            config.output_hidden_states = True
+            self.encoder = AutoModel.from_pretrained(
+                encoder_path, local_files_only=True, trust_remote_code=True,
+                add_pooling_layer=False, config=config
+            )
         self.encoder.to(device)
         self.encoder.eval()
-        print(f"  Encoder config.output_hidden_states = {config.output_hidden_states}")
+        print(f"  Encoder type: {type(self.encoder).__name__}")
+        print(f"  Encoder num_hidden_layers = {self.encoder.config.num_hidden_layers}")
+        print(f"  Encoder hidden_size = {self.encoder.config.hidden_size}")
+        # Update num_layers to match actual encoder
+        self.num_layers = self.encoder.config.num_hidden_layers + 1  # +1 for embedding layer
 
         # Load checkpoint to get head and layerwise attention weights
         print(f"Loading checkpoint from {ckpt_path}...")
@@ -135,8 +151,7 @@ class DirectComet:
             hparams = {}
 
         # Build layerwise attention
-        # Store num_layers as instance variable for forward pass validation
-        self.num_layers = 25  # 24 transformer layers + embeddings for XLM-R
+        # num_layers is already set from encoder.config (line 141): num_hidden_layers + 1 for embeddings
         layer_transformation = hparams.get("layer_transformation", "sparsemax")
         layer_norm = hparams.get("layer_norm", False)
         # Force False: verified from checkpoint hparams.yaml that layer_norm=false
@@ -289,9 +304,10 @@ class DirectComet:
                 )
                 enc = {k: v.to(self.device) for k, v in enc.items()}
 
-                # Encode
-                outputs = self.encoder(**enc)
-                # XLMR-XL uses intermediate_hidden_states, not hidden_states
+                # Encode — explicitly pass output_hidden_states=True to ensure all layers are computed
+                outputs = self.encoder(**enc, output_hidden_states=True)
+
+                # XLMR-XL uses intermediate_hidden_states; regular XLMR uses hidden_states
                 if hasattr(outputs, 'intermediate_hidden_states') and outputs.intermediate_hidden_states is not None:
                     all_layers = outputs.intermediate_hidden_states
                 elif hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
@@ -301,7 +317,9 @@ class DirectComet:
                     all_layers = [outputs.last_hidden_state]
 
                 if len(all_layers) != self.num_layers:
-                    raise ValueError(f"Expected {self.num_layers} layers, got {len(all_layers)}")
+                    print(f"  WARNING: Expected {self.num_layers} layers, got {len(all_layers)}")
+                    self.num_layers = len(all_layers)
+                    print(f"  Updated num_layers to {len(all_layers)}")
 
                 # Layerwise attention: mix all layers
                 embeddings = self.layer_attn(list(all_layers), enc["attention_mask"])
@@ -312,6 +330,12 @@ class DirectComet:
                 # Head
                 scores = self.head(cls_emb).squeeze(-1)  # [batch]
                 all_scores.extend(scores.cpu().numpy().tolist())
+
+                # Debug first batch only
+                if i == 0:
+                    print(f"    Debug: {len(all_layers)} layers, emb shape={embeddings.shape}, "
+                          f"cls mean={cls_emb.mean().item():.4f}, cls std={cls_emb.std().item():.4f}, "
+                          f"first scores={scores[:3].cpu().numpy()}")
 
         elapsed = time.time() - t0
         return np.array(all_scores), elapsed

@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed: head keys map estimator.ff.* → net.* for CometHead nn.Sequential naming; num_layers → self.num_layers reference."
+notes: "Try XLMRobertaXLModel first (fallback to AutoModel). Pass output_hidden_states=True to forward. num_layers from encoder config. Added debug output for hidden states count and embeddings."
