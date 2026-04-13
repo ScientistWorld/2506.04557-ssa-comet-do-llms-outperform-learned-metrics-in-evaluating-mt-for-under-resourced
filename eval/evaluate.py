@@ -23,7 +23,25 @@ from scipy.stats import spearmanr, pearsonr
 
 # Import from eval/ (these are standalone modules)
 from eval.data_loader import load_ssa_mte_test
-from eval.comet_inference import run_comet_model
+
+# ─── Direct COMET inference (fast, bypasses slow unbabel-comet) ─────────────────
+# Cache the model at module level to avoid re-loading
+_cached_model = None
+
+
+def _get_direct_model():
+    """Get or create the cached DirectComet model."""
+    global _cached_model
+    if _cached_model is None:
+        import torch
+        from eval.direct_comet import DirectComet
+        ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+        enc = '/home/user/checkpoints/afro_xlmr'
+        device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        print(f"  Loading COMET model on {device}...")
+        _cached_model = DirectComet(enc, ckpt, device=device)
+        print("  Model loaded.")
+    return _cached_model
 
 
 def evaluate_on_lp(
@@ -59,11 +77,14 @@ def evaluate_on_lp(
             "ref": item["ref"],
         })
 
-    # Run COMET model (auto-detects GPU)
-    comet_scores = run_comet_model(model_name, comet_data)
-    if comet_scores is None:
-        print(f"  ERROR: COMET inference failed for {lp}")
-        return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": "COMET inference failed"}
+    # Run COMET model using direct inference (fast, GPU-accelerated)
+    try:
+        model = _get_direct_model()
+        scores_raw, _ = model.predict_batch(comet_data, batch_size=16)
+        comet_scores = np.array(scores_raw)
+    except Exception as e:
+        print(f"  ERROR: COMET inference failed for {lp}: {e}")
+        return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": str(e)}
 
     # Get human z-scores
     human_scores = np.array([item["z_score"] for item in test_data])
