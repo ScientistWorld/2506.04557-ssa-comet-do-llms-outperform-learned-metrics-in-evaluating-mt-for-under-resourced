@@ -21,18 +21,21 @@ TORCH_WHEEL="$WHEEL_DIR/torch_cu118.whl"
 TORCHVISION_WHEEL="$WHEEL_DIR/torchvision_cu118.whl"
 TORCHAUDIO_WHEEL="$WHEEL_DIR/torchaudio_cu118.whl"
 
+CUDA_INDEX="https://download.pytorch.org/whl/cu121"
+CPU_INDEX="https://download.pytorch.org/whl/cpu"
+
 echo "Installing torch from local wheels..."
 if [ -f "$TORCH_WHEEL" ]; then
     echo "  torch: $TORCH_WHEEL"
     python3 -m pip install --no-cache-dir "$TORCH_WHEEL" || {
-        echo "  Local torch install failed, trying cu121 CDN..."
-        python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cu121 || true
+        echo "  Local torch install failed, trying CDN..."
+        python3 -m pip install --no-cache-dir "torch>=2.0" --index-url "$CUDA_INDEX" || \
+        python3 -m pip install --no-cache-dir "torch>=2.0" --index-url "$CPU_INDEX" || true
     }
 else
     echo "  Local wheel not found, trying PyTorch CDN..."
-    python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cu121 || \
-    python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cu118 || \
-    python3 -m pip install --no-cache-dir --timeout 900 "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
+    python3 -m pip install --no-cache-dir "torch>=2.0" --index-url "$CUDA_INDEX" || \
+    python3 -m pip install --no-cache-dir "torch>=2.0" --index-url "$CPU_INDEX"
 fi
 
 # Install torchvision and torchaudio if available
