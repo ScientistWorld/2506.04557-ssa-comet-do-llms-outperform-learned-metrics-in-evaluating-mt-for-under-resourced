@@ -92,11 +92,11 @@ class CometHead(nn.Module):
             ])
             dim = h_dim
         layers.append(nn.Linear(dim, 1))
-        self.net = nn.Sequential(*layers)
+        self.ff = nn.Sequential(*layers)
         self.final_activation = final_activation
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        out = self.net(x)
+        out = self.ff(x)
         return out
 
 
@@ -241,13 +241,11 @@ class DirectComet:
             dropout=dropout,
         )
 
-        # Load head weights (strip "estimator." prefix, map "ff." → "net." for CometHead)
+        # Load head weights (strip "estimator." prefix, keep "ff." as-is)
         head_sd = {}
         for k, v in state_dict.items():
             if k.startswith("estimator."):
-                kk = k[10:]  # strip "estimator."
-                if kk.startswith("ff."):
-                    kk = "net." + kk[3:]  # map "ff." → "net."
+                kk = k[10:]  # strip "estimator." → "ff.0.weight", etc.
                 head_sd[kk] = v
 
         missing_keys, unexpected_keys = self.head.load_state_dict(head_sd, strict=False)
@@ -446,11 +444,11 @@ class DirectComet:
                     emb = self.layer_attn(list(layers), enc_input["attention_mask"])
                     return self.head(emb[:, 0, :]).squeeze(-1)
 
-                # Score each input and sum (matching training: loss = sum of 3 losses)
+                # Score each input and mean (matching comet library: loss = sum, but predict = mean of 3 scores)
                 s1 = encode_and_score(enc_mt_src)
                 s2 = encode_and_score(enc_mt_ref)
                 s3 = encode_and_score(enc_full)
-                batch_scores = s1 + s2 + s3
+                batch_scores = (s1 + s2 + s3) / 3
 
                 all_scores.extend(batch_scores.cpu().numpy().tolist())
 

@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Critical fix: direct_comet.py had UnboundLocalError - checkpoint loading and num_layers initialization were reordered, causing state_dict/hparams to be referenced before assignment. Also fixed sequence truncation in build_concat_inputs to cap at max_position_embeddings=514. 3-input multi-task format: [mt,src]->s1 + [mt,ref]->s2 + [mt,src,ref]->s3, summed."
+notes: "Two critical fixes: (1) score aggregation changed from SUM to MEAN - UnifiedMetric.predict_step uses mean(torch.stack([pred.score for pred in predictions], dim=0)) not sum. (2) CometHead renamed 'net' to 'ff' to match FeedForward.ckpt has 'estimator.ff.X' keys. Previous 0.358 Spearman was due to SUM instead of MEAN aggregation."
