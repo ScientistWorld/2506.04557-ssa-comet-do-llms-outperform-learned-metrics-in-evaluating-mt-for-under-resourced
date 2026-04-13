@@ -11,13 +11,41 @@ echo "Python: $(python3 --version)"
 echo "Cleaning up old packages..."
 python3 -m pip uninstall -y torch transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet numpy 2>/dev/null || true
 
-# Try installing CUDA torch first, fall back to CPU
-echo "Installing torch (CUDA 12.1)..."
-python3 -m pip install --no-cache-dir \
-    --timeout 600 \
-    "torch>=2.0" \
-    --index-url https://download.pytorch.org/whl/cu121 \
-    || python3 -m pip install --no-cache-dir --timeout 600 "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
+# ── Install torch ─────────────────────────────────────────────────────────────
+# Strategy: try pip install first (CUDA then CPU), which handles compatibility
+# Better than manual wheel management since pip validates the package.
+
+install_torch() {
+    local index_url="$1"
+    local desc="$2"
+    echo "Installing torch from $index_url ($desc)..."
+    if python3 -m pip install --no-cache-dir \
+        --timeout 900 \
+        "torch>=2.0" \
+        --index-url "$index_url" 2>&1; then
+        return 0
+    fi
+    return 1
+}
+
+CUDA_INDEX="https://download.pytorch.org/whl/cu121"
+CPU_INDEX="https://download.pytorch.org/whl/cpu"
+
+# Check if existing torch has CUDA
+if python3 -c "import torch; exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
+    echo "torch already has CUDA: $(python3 -c 'import torch; print(torch.__version__)')"
+elif install_torch "$CUDA_INDEX" "CUDA 12.1"; then
+    echo "CUDA torch installed: $(python3 -c 'import torch; print(torch.__version__)')"
+    # Verify CUDA works
+    if python3 -c "import torch; exit(0 if torch.cuda.is_available() else 1)" 2>/dev/null; then
+        echo "  CUDA detected: $(python3 -c 'import torch; print(torch.cuda.get_device_name(0))')"
+    else
+        echo "  CUDA installed but NOT detected — reinstalling..."
+        install_torch "$CUDA_INDEX" "CUDA 12.1 retry" || install_torch "$CPU_INDEX" "CPU fallback"
+    fi
+else
+    install_torch "$CPU_INDEX" "CPU only"
+fi
 
 echo "=== Installing transformers, comet, and remaining packages ==="
 python3 -m pip install --no-cache-dir \

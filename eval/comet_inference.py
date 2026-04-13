@@ -11,6 +11,18 @@ from pathlib import Path
 from typing import List, Dict, Optional
 import numpy as np
 
+# ─── Configure PyTorch ───────────────────────────────────────────────────────────
+try:
+    import torch
+    # Try to enable CUDA
+    if torch.cuda.is_available():
+        torch.backends.cudnn.benchmark = True
+        torch.backends.cudnn.deterministic = False
+    else:
+        torch.set_num_threads(os.cpu_count() or 8)
+except ImportError:
+    pass
+
 # ─── Patch the COMET encoder to load local files for local paths ────────────────
 # This is needed because the HF blob cache (/scratch) has no disk space.
 # The patch makes the XLM-R encoder use local_files_only=True for local paths.
@@ -109,7 +121,7 @@ def run_comet_model(
     model_name_or_path: str,
     data: List[Dict],
     batch_size: int = 16,
-    gpus: int = 1,
+    gpus: Optional[int] = None,
 ) -> Optional[np.ndarray]:
     """
     Run a COMET model on a list of translation examples.
@@ -118,11 +130,25 @@ def run_comet_model(
         model_name_or_path: HuggingFace model name or local path
         data: List of dicts with keys: src, mt, ref (and optionally src)
         batch_size: Batch size for inference
-        gpus: Number of GPUs to use
+        gpus: Number of GPUs to use (auto-detected if None)
 
     Returns:
         Array of predicted scores (0-1 scale), or None if inference fails
     """
+    # Auto-detect GPUs if not specified
+    if gpus is None:
+        try:
+            import torch
+            if torch.cuda.is_available():
+                gpus = 1
+                torch.backends.cudnn.benchmark = True
+            else:
+                gpus = 0
+                import os as _os
+                torch.set_num_threads(_os.cpu_count() or 8)
+        except ImportError:
+            gpus = 0
+
     try:
         from comet import download_model, load_from_checkpoint
     except ImportError:

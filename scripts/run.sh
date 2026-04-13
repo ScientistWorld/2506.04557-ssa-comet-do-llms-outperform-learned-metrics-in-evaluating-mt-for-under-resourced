@@ -108,7 +108,21 @@ for lp in ALL_LPS:
     sys.stdout.flush()
 
     comet_data = [{'src':d['src'],'mt':d['mt'],'ref':d['ref']} for d in data]
-    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=32, gpus=0)
+
+    # Detect GPU and configure
+    import torch
+    if torch.cuda.is_available():
+        torch.backends.cudnn.benchmark = True
+        torch.backends.cudnn.deterministic = False
+        print(f'    GPU: {torch.cuda.get_device_name(0)} ({torch.cuda.device_count()} device(s))')
+        gpus = 1
+    else:
+        import os
+        torch.set_num_threads(os.cpu_count() or 8)
+        print(f'    CPU mode')
+        gpus = 0
+
+    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=32, gpus=gpus)
 
     if scores is None:
         print(f'    ERROR: COMET failed for {lp}')

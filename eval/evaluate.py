@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -46,6 +47,7 @@ def evaluate_on_lp(
     if not test_data:
         return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": 0, "error": "No test data"}
 
+    t0 = time.time()
     print(f"  Evaluating {lp}: {len(test_data)} test samples")
 
     # Prepare data for COMET
@@ -57,7 +59,7 @@ def evaluate_on_lp(
             "ref": item["ref"],
         })
 
-    # Run COMET model
+    # Run COMET model (auto-detects GPU)
     comet_scores = run_comet_model(model_name, comet_data)
     if comet_scores is None:
         print(f"  ERROR: COMET inference failed for {lp}")
@@ -119,7 +121,27 @@ def main():
                         help="Output path for scores.json")
     parser.add_argument("--subset", default=None,
                         help="Evaluate on a subset of LPs (comma-separated)")
+    parser.add_argument("--checkpoint", default="scoring/intermediate/comet_checkpoint.json",
+                        help="Checkpoint file for resumable evaluation")
     args = parser.parse_args()
+
+    # Configure environment
+    os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
+    os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
+    os.environ.setdefault("COMET_CACHE_DIR", "/home/user/shared/hf_cache")
+
+    # Detect GPU
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.backends.cudnn.benchmark = True
+            torch.backends.cudnn.deterministic = False
+            print(f"GPU: {torch.cuda.get_device_name(0)}")
+        else:
+            torch.set_num_threads(os.cpu_count() or 8)
+            print(f"CPU mode ({os.cpu_count()} threads)")
+    except ImportError:
+        print("PyTorch not available — using CPU")
 
     # Language pairs from the paper's main evaluation (11 LPs with test sets)
     ALL_LPS = [
@@ -141,12 +163,28 @@ def main():
 
     os.makedirs(args.output_dir, exist_ok=True)
 
+    # Load checkpoint for resumability
+    completed = {}
+    if os.path.exists(args.checkpoint):
+        with open(args.checkpoint) as f:
+            completed = json.load(f)
+        print(f"Resuming from checkpoint. Already done: {sorted(completed.keys())}")
+
     all_results = {}
     spearman_list = []
     pearson_list = []
+    total_start = time.time()
 
     for lp in lps:
+        if lp in completed:
+            print(f"\n[{lp}] SKIP (already done: Spearman={completed[lp]['spearman_r']:.3f})")
+            all_results[lp] = completed[lp]
+            spearman_list.append(completed[lp]["spearman_r"])
+            pearson_list.append(completed[lp]["pearson_r"])
+            continue
+
         print(f"\n[{lp}]")
+        lp_start = time.time()
 
         # Load test data
         try:
@@ -163,16 +201,26 @@ def main():
 
         output_path = os.path.join(args.output_dir, f"{lp}_predictions.json")
         result = evaluate_on_lp(lp, args.model, test_data, output_path)
-        all_results[lp] = result
+        lp_elapsed = time.time() - lp_start
+        print(f"  [{lp}] done in {lp_elapsed:.0f}s")
 
         if "error" not in result:
+            all_results[lp] = result
             spearman_list.append(result["spearman_r"])
             pearson_list.append(result["pearson_r"])
 
+            # Save checkpoint after each LP
+            with open(args.checkpoint, "w") as f:
+                json.dump(dict(completed, **{lp: result}), f, indent=2)
+        else:
+            all_results[lp] = result
+
     # Compute averages
+    total_elapsed = time.time() - total_start
     print("\n" + "=" * 60)
     print("OVERALL RESULTS")
     print("=" * 60)
+    print(f"Total time: {total_elapsed:.0f}s")
 
     if spearman_list:
         avg_spearman = np.mean(spearman_list)
@@ -187,7 +235,6 @@ def main():
                 print(f"    {lp}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}")
 
     # Write scores.json in the same format as reference.json
-    # so automated comparison works
     scores = {
         "experiments": {
             "ssa_mte_mte": {
@@ -205,7 +252,7 @@ def main():
                 "pearson_r": result["pearson_r"],
             }
 
-    # Add aggregate COMET result (matches reference.json "ssa_comet_mtl" entry)
+    # Add aggregate COMET result
     if spearman_list:
         scores["experiments"]["ssa_mte_mte"]["results"]["ssa_comet_mtl"] = {
             "type": "proposed",
@@ -213,7 +260,6 @@ def main():
             "pearson_r": float(avg_pearson),
         }
 
-    # Ensure parent directories exist
     os.makedirs(os.path.dirname(args.scores_output) or ".", exist_ok=True)
     with open(args.scores_output, "w") as f:
         json.dump(scores, f, indent=2)
