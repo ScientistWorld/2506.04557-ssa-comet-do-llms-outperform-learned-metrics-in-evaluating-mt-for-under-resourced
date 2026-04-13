@@ -192,6 +192,24 @@ class DirectComet:
         print(f"  Encoder type: {type(self.encoder).__name__}")
         print(f"  Encoder num_hidden_layers = {self.encoder.config.num_hidden_layers}")
         print(f"  Encoder hidden_size = {self.encoder.config.hidden_size}")
+
+        # Check if encoder weights are in the checkpoint
+        encoder_keys = [k for k in state_dict.keys() if 'encoder.' in k or 'roberta.encoder.' in k]
+        print(f"  Encoder keys in checkpoint: {len(encoder_keys)}")
+        if encoder_keys:
+            print(f"    Sample: {encoder_keys[:3]}")
+            # Compare encoder weights between checkpoint and pretrained model
+            loaded_encoder_sd = dict(self.encoder.named_parameters())
+            # Try both key formats
+            for ckpt_key in encoder_keys[:3]:
+                model_key = ckpt_key
+                if model_key not in loaded_encoder_sd:
+                    model_key = 'roberta.' + ckpt_key
+                if model_key in loaded_encoder_sd:
+                    diff = (state_dict[ckpt_key] - loaded_encoder_sd[model_key]).abs().mean().item()
+                    print(f"    {ckpt_key}: diff={diff:.6f}")
+        else:
+            print(f"  NOTE: No encoder weights in checkpoint. Using pretrained encoder.")
         # Update num_layers to match actual encoder
         self.num_layers = self.encoder.config.num_hidden_layers + 1  # +1 for embedding layer
         self.hidden_size = self.encoder.config.hidden_size
@@ -387,11 +405,22 @@ class DirectComet:
                 scores = self.head(cls_emb).squeeze(-1)  # [batch]
                 all_scores.extend(scores.cpu().numpy().tolist())
 
-                # Debug first batch only
+                # Deep debug: first batch only
                 if i == 0:
-                    print(f"    Debug: {len(all_layers)} layers, emb shape={embeddings.shape}, "
-                          f"cls mean={cls_emb.mean().item():.4f}, cls std={cls_emb.std().item():.4f}, "
-                          f"first scores={scores[:3].cpu().numpy()}")
+                    # Raw CLS from last layer
+                    raw_cls = all_layers[-1][:, 0, :] if all_layers else None
+                    # Check score variance
+                    scores_np = scores.cpu().numpy()
+                    print(f"    Debug layers={len(all_layers)}, emb={embeddings.shape}, "
+                          f"raw_cls_std={raw_cls.std().item() if raw_cls is not None else 'N/A'}, "
+                          f"attn_cls_std={cls_emb.std().item():.4f}, "
+                          f"scores mean={scores_np.mean():.4f}, std={scores_np.std():.4f}, "
+                          f"scores={[f'{s:.3f}' for s in scores_np[:5]]}")
+
+                    # Print first 3 input tokens for first sample
+                    first_ids = enc["input_ids"][0].cpu().numpy()
+                    first_text = self.tokenizer.decode(first_ids[:20])
+                    print(f"    First input: {first_text}")
 
         elapsed = time.time() - t0
         return np.array(all_scores), elapsed

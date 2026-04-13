@@ -76,14 +76,14 @@ import sys, os, json, time
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['COMET_CACHE_DIR'] = '/home/user/shared/hf_cache'
 
 import numpy as np
 from scipy.stats import spearmanr, pearsonr
 from eval.data_loader import load_ssa_mte_test
-from eval.direct_comet import DirectComet, run_comet_on_data
+from eval.comet_inference import CometDirectInference
 
 MODEL_CKPT = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
-ENCODER_PATH = '/home/user/checkpoints/afro_xlmr'
 ALL_LPS = ['eng-amh','eng-hau','eng-kik','eng-kin','eng-twi','eng-yor','eng-luo','fra-ewe','fra-wol','por-vmw','por-nya']
 
 checkpoint_file = 'scoring/intermediate/comet_checkpoint.json'
@@ -94,11 +94,11 @@ if os.path.exists(checkpoint_file):
     print(f'  Resuming from checkpoint. Completed: {sorted(completed.keys())}')
 
 # Load model once
-print('  Loading COMET model...')
+print('  Loading COMET model (via comet library)...')
 import torch
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
 print(f'  Device: {device}')
-model = DirectComet(ENCODER_PATH, MODEL_CKPT, device=device)
+model = CometDirectInference(MODEL_CKPT, device=device)
 
 # Process each LP
 for lp in ALL_LPS:

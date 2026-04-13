@@ -1,277 +1,114 @@
 #!/usr/bin/env python3
 """
-COMET model inference for SSA-COMET evaluation.
-
-Uses the unbabel-comet library to run SSA-COMET models.
+Direct COMET inference using the comet library's UnifiedMetric.
+Bypasses the slow Lightning Trainer by calling forward() directly.
 """
+import os, sys, time
+os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
+os.environ.setdefault("COMET_CACHE_DIR", "/home/user/shared/hf_cache")
 
-import os
-import sys
-from pathlib import Path
-from typing import List, Dict, Optional
 import numpy as np
+import torch
+from typing import List, Dict
 
-# ─── Configure PyTorch ───────────────────────────────────────────────────────────
-try:
-    import torch
-    # Try to enable CUDA
-    if torch.cuda.is_available():
-        torch.backends.cudnn.benchmark = True
-        torch.backends.cudnn.deterministic = False
-    else:
-        torch.set_num_threads(os.cpu_count() or 8)
-except ImportError:
-    pass
-
-# ─── Patch the COMET encoder to load local files for local paths ────────────────
-# This is needed because the HF blob cache (/scratch) has no disk space.
-# The patch makes the XLM-R encoder use local_files_only=True for local paths.
-
-
+# ─── Patch COMET encoder to use local files for local paths ────────────────────
 def _patch_comet_encoders():
-    """Patch COMET's XLM-R encoder to use local files for local model paths."""
     try:
         import comet.encoders.xlmr as xlmr_mod
     except ImportError:
         return
-
-    original_init = xlmr_mod.XLMREncoder.__init__
-
-    def patched_init(self, pretrained_model, load_pretrained_weights=True, local_files_only=False):
-        # Force local_files_only=True for local paths to avoid HF blob cache
+    orig = xlmr_mod.XLMREncoder.__init__
+    def patched(self, pretrained_model, load_pretrained_weights=True, local_files_only=False):
         if os.path.exists(str(pretrained_model)):
             local_files_only = True
-        original_init(self, pretrained_model, load_pretrained_weights, local_files_only)
-
-    xlmr_mod.XLMREncoder.__init__ = patched_init
-
+        orig(self, pretrained_model, load_pretrained_weights, local_files_only)
+    xlmr_mod.XLMREncoder.__init__ = patched
 
 _patch_comet_encoders()
 
 
-def get_comet_cache_dir():
-    """Get the COMET model cache directory."""
-    cache_dir = os.environ.get("COMET_CACHE_DIR", os.path.join(os.path.expanduser("~"), ".cache", "comet"))
-    os.makedirs(cache_dir, exist_ok=True)
-    return cache_dir
+class CometDirectInference:
+    """Run COMET inference using comet's UnifiedMetric forward() directly."""
 
+    def __init__(self, ckpt_path: str, device: str = "cuda"):
+        self.device = device
+        print(f"Loading COMET model from {ckpt_path}...")
+        from comet.models.multitask import UnifiedMetric
+        self.model = UnifiedMetric.load_from_checkpoint(ckpt_path)
+        self.model.to(device)
+        self.model.eval()
+        print(f"  Model loaded: {type(self.model).__name__}")
+        print(f"  Encoder: {type(self.model.encoder).__name__}")
+        print(f"  Input segments: {self.model.hparams.input_segments}")
+        print(f"  Layerwise attention: {self.model.layerwise_attention}")
 
-def download_comet_model(model_name: str) -> str:
-    """
-    Download a COMET model from HuggingFace.
+    def predict_batch(self, samples: List[Dict], batch_size: int = 16):
+        """Run COMET. Returns (scores, elapsed_time)."""
+        all_scores = []
+        t0 = time.time()
 
-    Args:
-        model_name: HuggingFace model name (e.g., "McGill-NLP/ssa-comet-mtl")
+        with torch.no_grad():
+            for i in range(0, len(samples), batch_size):
+                batch = samples[i:i + batch_size]
 
-    Returns:
-        Path to the downloaded model
-    """
-    try:
-        from comet import download_model
-        model_path = download_model(model_name)
-        print(f"Downloaded COMET model to: {model_path}")
-        return model_path
-    except Exception as e:
-        raise RuntimeError(f"Failed to download COMET model {model_name}: {e}")
+                # Prepare inputs: tokenize mt, src, ref
+                inputs = {k: [d[k] for d in batch] for k in ["src", "mt", "ref"]}
 
+                # Tokenize each segment
+                mt_seq = self.model.encoder.prepare_sample(inputs["mt"], word_level=False, tokens=None)
+                src_seq = self.model.encoder.prepare_sample(inputs["src"], word_level=False, tokens=None)
+                ref_seq = self.model.encoder.prepare_sample(inputs["ref"], word_level=False, tokens=None)
 
-# ─── Model caching ──────────────────────────────────────────────────────────────
-# Cache loaded models in memory to avoid re-loading for each LP
-_model_cache: Dict[str, object] = {}
+                def to_device(d):
+                    return {k: v.to(self.device) for k, v in d.items()}
 
+                # Three concatenated inputs (matching UnifiedMetric.prepare_sample)
+                if self.model.hparams.input_segments == ["mt", "src", "ref"]:
+                    src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], return_label_ids=False)
+                    ref_input, _, _ = self.model.encoder.concat_sequences([mt_seq, ref_seq], return_label_ids=False)
+                    full_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq, ref_seq], return_label_ids=False)
 
-def load_comet_model(model_path: str, force_reload: bool = False):
-    """
-    Load a COMET model from a local path.
+                    with torch.no_grad():
+                        score_src = self.model.forward(**to_device(src_input)).score
+                        score_ref = self.model.forward(**to_device(ref_input)).score
+                        score_full = self.model.forward(**to_device(full_input)).score
+                        # Final score = sum of all three (matching training loss)
+                        batch_scores = score_src + score_ref + score_full
 
-    Args:
-        model_path: Path to the model checkpoint file (.ckpt)
-        force_reload: Force reload even if cached
+                elif self.model.hparams.input_segments == ["mt", "src"]:
+                    src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], return_label_ids=False)
+                    with torch.no_grad():
+                        batch_scores = self.model.forward(**to_device(src_input)).score
 
-    Returns:
-        Loaded COMET model
-    """
-    global _model_cache
+                else:
+                    raise ValueError(f"Unknown input_segments: {self.model.hparams.input_segments}")
 
-    # Cache by model path
-    if not force_reload and model_path in _model_cache:
-        print(f"Using cached model: {model_path}")
-        return _model_cache[model_path]
+                all_scores.extend(batch_scores.cpu().numpy().tolist())
 
-    # Clear previous GPU memory if any
-    try:
-        import torch
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-    except Exception:
-        pass
+                if i == 0:
+                    scores_np = batch_scores.cpu().numpy()
+                    print(f"    Debug: scores={[f'{s:.3f}' for s in scores_np[:5]]}, "
+                          f"mean={scores_np.mean():.3f}, std={scores_np.std():.3f}")
 
-    try:
-        from comet import load_from_checkpoint
-        _patch_comet_encoders()  # Ensure patch is applied
-        model = load_from_checkpoint(model_path)
-        print(f"Loaded COMET model from: {model_path}")
-        _model_cache[model_path] = model
-        return model
-    except Exception as e:
-        raise RuntimeError(f"Failed to load COMET model from {model_path}: {e}")
-
-
-def run_comet_model(
-    model_name_or_path: str,
-    data: List[Dict],
-    batch_size: int = 16,
-    gpus: Optional[int] = None,
-) -> Optional[np.ndarray]:
-    """
-    Run a COMET model on a list of translation examples.
-
-    Args:
-        model_name_or_path: HuggingFace model name or local path
-        data: List of dicts with keys: src, mt, ref (and optionally src)
-        batch_size: Batch size for inference
-        gpus: Number of GPUs to use (auto-detected if None)
-
-    Returns:
-        Array of predicted scores (0-1 scale), or None if inference fails
-    """
-    # Auto-detect GPUs if not specified
-    if gpus is None:
-        try:
-            import torch
-            if torch.cuda.is_available():
-                gpus = 1
-                torch.backends.cudnn.benchmark = True
-            else:
-                gpus = 0
-                import os as _os
-                torch.set_num_threads(_os.cpu_count() or 8)
-        except ImportError:
-            gpus = 0
-
-    try:
-        from comet import download_model, load_from_checkpoint
-    except ImportError:
-        print("ERROR: unbabel-comet not installed. Run: pip install unbabel-comet")
-        return None
-
-    # Determine model path
-    if os.path.exists(model_name_or_path):
-        # It's a local path
-        model_path = model_name_or_path
-    elif "/" in str(model_name_or_path):
-        # It's a HuggingFace model name - find downloaded model
-        # Known aliases
-        aliases = {
-            "McGill-NLP/ssa-comet-mtl": "ssa_comet_mtl",
-            "McGill-NLP/ssa-comet-stl": "ssa_comet_stl",
-            "McGill-NLP/ssa-comet-qe": "ssa_comet_qe",
-        }
-        model_dir_name = aliases.get(model_name_or_path)
-        if model_dir_name:
-            model_dir = os.path.join("/home/user/checkpoints", model_dir_name)
-            ckpt_path = os.path.join(model_dir, "checkpoints", "model.ckpt")
-            if os.path.exists(ckpt_path):
-                model_path = ckpt_path
-            else:
-                model_path = model_name_or_path
-        else:
-            # Generic fallback: strip HF org, use base name with underscores
-            parts = model_name_or_path.split("/")
-            base_name = parts[-1] if len(parts) == 2 else model_name_or_path
-            safe_name = base_name.replace("-", "_")
-            model_dir = os.path.join("/home/user/checkpoints", safe_name)
-            ckpt_path = os.path.join(model_dir, "checkpoints", "model.ckpt")
-            if os.path.exists(ckpt_path):
-                model_path = ckpt_path
-            else:
-                model_path = model_name_or_path
-    else:
-        model_path = model_name_or_path
-
-    # Load model
-    try:
-        model = load_comet_model(model_path)
-    except Exception as e:
-        print(f"ERROR: Failed to load model from {model_path}: {e}")
-        return None
-
-    # Run prediction
-    try:
-        outputs = model.predict(data, batch_size=batch_size, gpus=gpus)
-
-        # Extract segment scores
-        if hasattr(outputs, 'segment_scores'):
-            scores = outputs.segment_scores
-        elif isinstance(outputs, dict):
-            if 'scores' in outputs:
-                scores = outputs['scores']
-            elif 'segment_scores' in outputs:
-                scores = outputs['segment_scores']
-            else:
-                scores = outputs
-        else:
-            scores = outputs
-
-        # Convert to numpy array
-        if hasattr(scores, '__iter__') and not isinstance(scores, str):
-            scores = np.array(list(scores))
-        else:
-            print(f"ERROR: Unexpected output type: {type(scores)}")
-            return None
-
-        return scores
-
-    except Exception as e:
-        print(f"ERROR: COMET prediction failed: {e}")
-        import traceback
-        traceback.print_exc()
-        return None
-
-
-def run_comet_qe(
-    model_name_or_path: str,
-    data: List[Dict],
-    batch_size: int = 16,
-    gpus: int = 1,
-) -> Optional[np.ndarray]:
-    """
-    Run a COMET-QE model (reference-free) on a list of translation examples.
-
-    Args:
-        model_name_or_path: HuggingFace model name or local path
-        data: List of dicts with keys: src, mt (no ref needed)
-        batch_size: Batch size for inference
-        gpus: Number of GPUs to use
-
-    Returns:
-        Array of predicted scores (0-1 scale), or None if inference fails
-    """
-    qe_data = [{"src": d["src"], "mt": d["mt"]} for d in data]
-    return run_comet_model(model_name_or_path, qe_data, batch_size, gpus)
+        elapsed = time.time() - t0
+        return np.array(all_scores), elapsed
 
 
 if __name__ == "__main__":
-    # Quick test
+    ckpt = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
     test_data = [
-        {
-            "src": "Nadal scored seven unanswered points against Canada.",
-            "mt": "Nadal sàkọọ́lẹ̀ ìforígbárí o ní àmì méje sóódo pẹ̀lú ilẹ̀ Canada.",
-            "ref": "Nadal scored seven unanswered points against Canada."
-        },
-        {
-            "src": "He recently lost to Raoniki in the Brisbane Open.",
-            "mt": "Laipe yi o padanu si Raoniki ni ere Sisi Brisbeni.",
-            "ref": "He recently lost to Raoniki in the Brisbane Open."
-        }
+        {"src": "Nadal scored seven unanswered points.",
+         "mt": "Nadal sàkọọ́lẹ̀ ìforígbárí o.",
+         "ref": "Nadal scored seven."},
+        {"src": "He lost to Raoniki.",
+         "mt": "Laipe yi o padanu si Raoniki.",
+         "ref": "He lost to Raoniki."},
     ]
-
-    print("Testing COMET model loading...")
-    try:
-        scores = run_comet_model("/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt", test_data)
-        if scores is not None:
-            print(f"Scores: {scores}")
-        else:
-            print("COMET inference returned None")
-    except Exception as e:
-        print(f"Error: {e}")
+    print("=== Direct COMET Test ===")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    print(f"Device: {device}")
+    model = CometDirectInference(ckpt, device=device)
+    scores, elapsed = model.predict_batch(test_data, batch_size=2)
+    print(f"Scores: {scores}")
+    print(f"Elapsed: {elapsed:.1f}s")

@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Root cause: XLMRobertaXLModel can't load standard XLMR weights (roberta. prefix keys). Fix: inspect safetensors header, detect architecture from key patterns, use AutoModel for standard XLMR. Override config.hidden_size/num_layers from safetensors. Cleared checkpoint for full re-run."
+notes: "Root cause: input format wrong. Model uses 3-way multi-task: [mt,src]->score1 + [mt,ref]->score2 + [mt,src,ref]->score3, summed. Switching to comet library's CometDirectInference using UnifiedMetric.load_from_checkpoint + forward() calls. Cleared checkpoint."
