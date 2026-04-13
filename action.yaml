@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Two critical fixes: (1) score aggregation changed from SUM to MEAN - UnifiedMetric.predict_step uses mean(torch.stack([pred.score for pred in predictions], dim=0)) not sum. (2) CometHead renamed 'net' to 'ff' to match FeedForward.ckpt has 'estimator.ff.X' keys. Previous 0.358 Spearman was due to SUM instead of MEAN aggregation."
+notes: "Quick test: check tokenizer build_inputs_with_special_tokens behavior + comet load_from_checkpoint timing. If comet loads fast, can use it directly. If slow, need to fix tokenization mismatch in direct_comet.py."

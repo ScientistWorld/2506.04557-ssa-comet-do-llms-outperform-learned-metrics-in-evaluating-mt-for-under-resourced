@@ -359,79 +359,92 @@ class DirectComet:
                     )
                     return {k: v.to(self.device) for k, v in enc.items()}
 
-                def strip_special_tokens(ids, masks):
-                    """Strip CLS and SEP tokens from each sequence."""
-                    stripped = []
-                    for j in range(ids.shape[0]):
-                        seq = ids[j].tolist()
-                        mask = masks[j].tolist()
-                        # Remove leading CLS and trailing SEP
-                        seq_clean = seq[1:]  # strip CLS
-                        mask_clean = mask[1:]
-                        # Find last non-padding and strip trailing SEP
-                        last_real = len([m for m in mask_clean if m == 1])
-                        seq_clean = seq_clean[:last_real]
-                        mask_clean = mask_clean[:last_real]
-                        stripped.append((seq_clean, mask_clean))
-                    return stripped
+                def build_concat_inputs_batch(mt_texts, seg_texts, seg2_texts=None):
+                    """Build concatenated input matching comet's concat_sequences exactly.
 
-                # Tokenize each segment
-                mt_enc = tokenize(mt_texts)
-                src_enc = tokenize(src_texts)
-                ref_enc = tokenize(ref_texts)
+                    Uses tokenizer.build_inputs_with_special_tokens for correct tokenization.
+                    For 2 inputs: [CLS] + mt + [SEP,SEP] + seg + [SEP]
+                    For 3 inputs: [CLS] + mt + [SEP,SEP] + src + [SEP,SEP] + ref + [SEP]
+                    """
+                    # Tokenize each segment (keep special tokens)
+                    mt_enc = self.tokenizer(mt_texts, padding=True, truncation=True,
+                                           max_length=self.tokenizer.model_max_length,
+                                           return_tensors="pt")
+                    seg_enc = self.tokenizer(seg_texts, padding=True, truncation=True,
+                                             max_length=self.tokenizer.model_max_length,
+                                             return_tensors="pt")
+                    if seg2_texts is not None:
+                        seg2_enc = self.tokenizer(seg2_texts, padding=True, truncation=True,
+                                                  max_length=self.tokenizer.model_max_length,
+                                                  return_tensors="pt")
+                    else:
+                        seg2_enc = None
 
-                def build_concat_inputs(mt_stripped, seg_stripped, seg2_stripped=None):
-                    """Build concatenated input sequence: [CLS] mt [SEP][SEP] seg [SEP][SEP] seg2 [SEP][SEP]."""
-                    max_seq_len = min(self.tokenizer.model_max_length, 512) - 2  # leave room for CLS
-                    batch_size = len(mt_stripped)
-                    result_ids, result_masks = [], []
+                    batch_size = len(mt_texts)
+                    all_ids = []
 
                     for j in range(batch_size):
-                        mt_ids = mt_stripped[j][0]
-                        seg_ids = seg_stripped[j][0]
-                        seg2_ids = seg2_stripped[j][0] if seg2_stripped else []
+                        # Get real token count (including CLS and SEP)
+                        mt_len = mt_enc["attention_mask"][j].sum().item()
+                        seg_len = seg_enc["attention_mask"][j].sum().item()
 
-                        # Build sequence with separators
-                        num_separators = 4 if seg2_ids else 2
-                        available = max_seq_len - 1 - num_separators  # -1 for CLS, -4 or -2 for SEP tokens
-                        if seg2_ids:
-                            # Split available tokens among mt, seg, seg2
-                            per_seg = max(1, available // 3)
-                            mt_ids = mt_ids[:per_seg]
-                            seg_ids = seg_ids[:per_seg]
-                            seg2_ids = seg2_ids[:per_seg]
-                            seq = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id] + seg2_ids + [sep_id, sep_id]
+                        # Extract tokens, then strip CLS and SEP to get content only
+                        # (matches comet: new_sequence[1:-1])
+                        mt_ids = mt_enc["input_ids"][j][:mt_len].tolist()
+                        seg_ids = seg_enc["input_ids"][j][:seg_len].tolist()
+                        mt_content = mt_ids[1:-1]  # strip CLS and final SEP
+                        seg_content = seg_ids[1:-1]
+
+                        if seg2_enc is not None:
+                            seg2_len = seg2_enc["attention_mask"][j].sum().item()
+                            seg2_ids = seg2_enc["input_ids"][j][:seg2_len].tolist()
+                            seg2_content = seg2_ids[1:-1]
+
+                        # Build sequence using tokenizer's build_inputs_with_special_tokens
+                        # This matches comet's concat_sequences exactly
+                        if seg2_enc is not None:
+                            # 3-input: two-step concatenation
+                            seq1 = self.tokenizer.build_inputs_with_special_tokens(
+                                mt_content, seg_content
+                            )
+                            # seq1 = [CLS] + mt_content + [SEP,SEP] + seg_content + [SEP]
+                            # Now concatenate with seg2
+                            seq2 = self.tokenizer.build_inputs_with_special_tokens(
+                                seq1[1:-1],  # strip CLS and last SEP
+                                seg2_content
+                            )
+                            seq = seq2
                         else:
-                            per_seg = max(1, available // 2)
-                            mt_ids = mt_ids[:per_seg]
-                            seg_ids = seg_ids[:per_seg]
-                            seq = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id]
+                            # 2-input: single concatenation
+                            seq = self.tokenizer.build_inputs_with_special_tokens(
+                                mt_content, seg_content
+                            )
 
-                        mask = [1] * len(seq)
-                        result_ids.append(seq)
-                        result_masks.append(mask)
+                        # Truncate to model_max_length (matches comet: seq[:self.max_positions])
+                        max_len = min(self.tokenizer.model_max_length, 514)
+                        if len(seq) > max_len:
+                            seq = seq[:max_len]
 
-                    # Pad
-                    max_len = max(len(s) for s in result_ids)
-                    for j in range(batch_size):
-                        pad_len = max_len - len(result_ids[j])
-                        result_ids[j] = result_ids[j] + [pad_id] * pad_len
-                        result_masks[j] = result_masks[j] + [0] * pad_len
+                        all_ids.append(seq)
+
+                    # Pad to same length
+                    max_len_batch = max(len(s) for s in all_ids)
+                    result_ids = []
+                    result_masks = []
+                    for seq in all_ids:
+                        pad_len = max_len_batch - len(seq)
+                        result_ids.append(seq + [pad_id] * pad_len)
+                        result_masks.append([1] * len(seq) + [0] * pad_len)
 
                     return {
                         "input_ids": torch.tensor(result_ids, dtype=torch.long, device=self.device),
                         "attention_mask": torch.tensor(result_masks, dtype=torch.long, device=self.device),
                     }
 
-                # Strip special tokens
-                mt_stripped = strip_special_tokens(mt_enc["input_ids"], mt_enc["attention_mask"])
-                src_stripped = strip_special_tokens(src_enc["input_ids"], src_enc["attention_mask"])
-                ref_stripped = strip_special_tokens(ref_enc["input_ids"], ref_enc["attention_mask"])
-
-                # Three concatenated inputs
-                enc_mt_src = build_concat_inputs(mt_stripped, src_stripped)
-                enc_mt_ref = build_concat_inputs(mt_stripped, ref_stripped)
-                enc_full = build_concat_inputs(mt_stripped, src_stripped, ref_stripped)
+                # Build three concatenated inputs
+                enc_mt_src = build_concat_inputs_batch(mt_texts, src_texts, None)
+                enc_mt_ref = build_concat_inputs_batch(mt_texts, ref_texts, None)
+                enc_full = build_concat_inputs_batch(mt_texts, src_texts, ref_texts)
 
                 def encode_and_score(enc_input):
                     outputs = self.encoder(**enc_input, output_hidden_states=True)
