@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fix: sys.path.insert(0, '/home/user/.local') for local comet v2.2.7 with multitask module. Also add /home/user for eval module. Switched to CometDirectInference with 3-way multi-task format."
+notes: "Cancelled comet_library approach (GPFS storage bottleneck). Back to direct_comet.py with critical fix: 3-input multi-task format [mt,src]->s1 + [mt,ref]->s2 + [mt,src,ref]->s3, summed. Previous 0.204 scores were due to using only 1 input format instead of 3."

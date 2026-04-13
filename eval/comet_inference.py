@@ -3,24 +3,67 @@
 Direct COMET inference using the comet library's UnifiedMetric.
 Bypasses the slow Lightning Trainer by calling forward() directly.
 """
-import os, sys, time
+import os, sys, time, importlib.util, importlib
 os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
 os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
 os.environ.setdefault("COMET_CACHE_DIR", "/home/user/shared/hf_cache")
-
-# Prepend local comet source to sys.path so we get the full package with multitask
-LOCAL_COMET = "/home/user/.local"
-if LOCAL_COMET not in sys.path:
-    sys.path.insert(0, LOCAL_COMET)
 
 import numpy as np
 import torch
 from typing import List, Dict
 
-# ─── Patch COMET encoder to use local files for local paths ────────────────────
+LOCAL_COMET_DIR = "/home/user/.local/comet"
+
+
+def _load_local_unified_metric():
+    """Load UnifiedMetric from local comet source using importlib.
+    
+    Strategy: The PyPI comet has UnifiedMetric source files but empty __init__.py.
+    We directly load unified_metric.py via importlib (no sys.path pollution),
+    ensuring its base class imports resolve to the PyPI comet modules.
+    """
+    # comet.models.base from PyPI must be available
+    if "comet.models.base" not in sys.modules:
+        try:
+            from comet.models import base as bm
+            sys.modules["comet.models.base"] = bm
+        except ImportError:
+            pass  # Will fail later if truly missing
+
+    # Register the local multitask package
+    multitask_dir = os.path.join(LOCAL_COMET_DIR, "models", "multitask")
+    if "comet.models.multitask" not in sys.modules:
+        import types
+        pkg = types.ModuleType("comet.models.multitask")
+        pkg.__path__ = [multitask_dir]
+        pkg.__package__ = "comet.models.multitask"
+        pkg.__file__ = os.path.join(multitask_dir, "__init__.py")
+        sys.modules["comet.models.multitask"] = pkg
+
+    # Load unified_metric.py directly
+    um_path = os.path.join(multitask_dir, "unified_metric.py")
+    spec = importlib.util.spec_from_file_location(
+        "comet.models.multitask.unified_metric", um_path,
+        submodule_search_locations=[multitask_dir]
+    )
+    um_mod = importlib.util.module_from_spec(spec)
+    um_mod.__package__ = "comet.models.multitask"
+    um_mod.__file__ = um_path
+    sys.modules["comet.models.multitask.unified_metric"] = um_mod
+
+    try:
+        spec.loader.exec_module(um_mod)
+    except Exception as e:
+        print(f"  ERROR loading unified_metric: {e}")
+        raise
+
+    return getattr(um_mod, "UnifiedMetric", None)
+
+
+# ─── Patch COMET encoder to use local files ─────────────────────────────────────
 def _patch_comet_encoders():
     try:
-        import comet.encoders.xlmr as xlmr_mod
+        from comet.encoders import xlmr as xlmr_mod
     except ImportError:
         return
     orig = xlmr_mod.XLMREncoder.__init__
@@ -30,7 +73,15 @@ def _patch_comet_encoders():
         orig(self, pretrained_model, load_pretrained_weights, local_files_only)
     xlmr_mod.XLMREncoder.__init__ = patched
 
+
 _patch_comet_encoders()
+
+# Load local UnifiedMetric
+print(f"  Loading local comet UnifiedMetric from {LOCAL_COMET_DIR}...")
+UnifiedMetric = _load_local_unified_metric()
+if UnifiedMetric is None:
+    raise ImportError("Could not load UnifiedMetric from local comet source")
+print(f"  UnifiedMetric loaded: {UnifiedMetric}")
 
 
 class CometDirectInference:
@@ -39,11 +90,10 @@ class CometDirectInference:
     def __init__(self, ckpt_path: str, device: str = "cuda"):
         self.device = device
         print(f"Loading COMET model from {ckpt_path}...")
-        from comet.models.multitask import UnifiedMetric
         self.model = UnifiedMetric.load_from_checkpoint(ckpt_path)
         self.model.to(device)
         self.model.eval()
-        print(f"  Model loaded: {type(self.model).__name__}")
+        print(f"  Model: {type(self.model).__name__}")
         print(f"  Encoder: {type(self.model.encoder).__name__}")
         print(f"  Input segments: {self.model.hparams.input_segments}")
         print(f"  Layerwise attention: {self.model.layerwise_attention}")
@@ -56,33 +106,28 @@ class CometDirectInference:
         with torch.no_grad():
             for i in range(0, len(samples), batch_size):
                 batch = samples[i:i + batch_size]
-
-                # Prepare inputs: tokenize mt, src, ref
                 inputs = {k: [d[k] for d in batch] for k in ["src", "mt", "ref"]}
 
-                # Tokenize each segment
-                mt_seq = self.model.encoder.prepare_sample(inputs["mt"], word_level=False, tokens=None)
-                src_seq = self.model.encoder.prepare_sample(inputs["src"], word_level=False, tokens=None)
-                ref_seq = self.model.encoder.prepare_sample(inputs["ref"], word_level=False, tokens=None)
+                mt_seq = self.model.encoder.prepare_sample(inputs["mt"], False, None)
+                src_seq = self.model.encoder.prepare_sample(inputs["src"], False, None)
+                ref_seq = self.model.encoder.prepare_sample(inputs["ref"], False, None)
 
                 def to_device(d):
                     return {k: v.to(self.device) for k, v in d.items()}
 
-                # Three concatenated inputs (matching UnifiedMetric.prepare_sample)
                 if self.model.hparams.input_segments == ["mt", "src", "ref"]:
-                    src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], return_label_ids=False)
-                    ref_input, _, _ = self.model.encoder.concat_sequences([mt_seq, ref_seq], return_label_ids=False)
-                    full_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq, ref_seq], return_label_ids=False)
+                    src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], False)
+                    ref_input, _, _ = self.model.encoder.concat_sequences([mt_seq, ref_seq], False)
+                    full_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq, ref_seq], False)
 
                     with torch.no_grad():
-                        score_src = self.model.forward(**to_device(src_input)).score
-                        score_ref = self.model.forward(**to_device(ref_input)).score
-                        score_full = self.model.forward(**to_device(full_input)).score
-                        # Final score = sum of all three (matching training loss)
-                        batch_scores = score_src + score_ref + score_full
+                        s1 = self.model.forward(**to_device(src_input)).score
+                        s2 = self.model.forward(**to_device(ref_input)).score
+                        s3 = self.model.forward(**to_device(full_input)).score
+                        batch_scores = s1 + s2 + s3
 
                 elif self.model.hparams.input_segments == ["mt", "src"]:
-                    src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], return_label_ids=False)
+                    src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], False)
                     with torch.no_grad():
                         batch_scores = self.model.forward(**to_device(src_input)).score
 

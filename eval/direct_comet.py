@@ -352,75 +352,119 @@ class DirectComet:
         return enc
 
     def predict_batch(self, samples: List[Dict], batch_size: int = 16) -> Tuple[np.ndarray, float]:
-        """Run COMET on a batch of samples. Returns (scores, time_taken)."""
+        """Run COMET on a batch of samples. Returns (scores, time_taken).
+
+        Uses 3-input multi-task format matching UnifiedMetric training:
+        [mt, src] -> score1, [mt, ref] -> score2, [mt, src, ref] -> score3
+        Final = score1 + score2 + score3
+        """
         all_scores = []
         t0 = time.time()
+        sep_id = self.tokenizer.sep_token_id
+        cls_id = self.tokenizer.cls_token_id
+        pad_id = self.tokenizer.pad_token_id
 
         with torch.no_grad():
             for i in range(0, len(samples), batch_size):
                 batch = samples[i:i + batch_size]
 
-                # Format: concatenate src + mt + ref
                 src_texts = [s["src"] for s in batch]
                 mt_texts = [s["mt"] for s in batch]
                 ref_texts = [s.get("ref", "") for s in batch]
 
-                # Simple approach: tokenize all three as a pair (src, mt+ref)
-                # This matches how COMET tokenizes for the model
-                pair_texts = [f"{s} </s></s> {m} </s></s> {r}" for s, m, r in zip(src_texts, mt_texts, ref_texts)]
+                def tokenize(texts):
+                    enc = self.tokenizer(
+                        texts, padding=True, truncation=True,
+                        max_length=512, return_tensors="pt"
+                    )
+                    return {k: v.to(self.device) for k, v in enc.items()}
 
-                enc = self.tokenizer(
-                    pair_texts,
-                    padding=True,
-                    truncation=True,
-                    max_length=512,
-                    return_tensors="pt",
-                )
-                enc = {k: v.to(self.device) for k, v in enc.items()}
+                def strip_special_tokens(ids, masks):
+                    """Strip CLS and SEP tokens from each sequence."""
+                    stripped = []
+                    for j in range(ids.shape[0]):
+                        seq = ids[j].tolist()
+                        mask = masks[j].tolist()
+                        # Remove leading CLS and trailing SEP
+                        seq_clean = seq[1:]  # strip CLS
+                        mask_clean = mask[1:]
+                        # Find last non-padding and strip trailing SEP
+                        last_real = len([m for m in mask_clean if m == 1])
+                        seq_clean = seq_clean[:last_real]
+                        mask_clean = mask_clean[:last_real]
+                        stripped.append((seq_clean, mask_clean))
+                    return stripped
 
-                # Encode — explicitly pass output_hidden_states=True to ensure all layers are computed
-                outputs = self.encoder(**enc, output_hidden_states=True)
+                # Tokenize each segment
+                mt_enc = tokenize(mt_texts)
+                src_enc = tokenize(src_texts)
+                ref_enc = tokenize(ref_texts)
 
-                # XLMR-XL uses intermediate_hidden_states; regular XLMR uses hidden_states
-                if hasattr(outputs, 'intermediate_hidden_states') and outputs.intermediate_hidden_states is not None:
-                    all_layers = outputs.intermediate_hidden_states
-                elif hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
-                    all_layers = outputs.hidden_states
-                else:
-                    # Fallback: only have last_hidden_state
-                    all_layers = [outputs.last_hidden_state]
+                def build_concat_inputs(mt_stripped, seg_stripped, seg2_stripped=None):
+                    """Build concatenated input sequence: [CLS] mt [SEP][SEP] seg [SEP][SEP] seg2 [SEP][SEP]."""
+                    batch_size = len(mt_stripped)
+                    result_ids, result_masks = [], []
 
-                if len(all_layers) != self.num_layers:
-                    print(f"  WARNING: Expected {self.num_layers} layers, got {len(all_layers)}")
-                    self.num_layers = len(all_layers)
-                    print(f"  Updated num_layers to {len(all_layers)}")
+                    for j in range(batch_size):
+                        mt_ids = mt_stripped[j][0]
+                        seg_ids = seg_stripped[j][0]
+                        seq = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id]
+                        mask = [1] * len(seq)
+                        if seg2_stripped is not None:
+                            seg2_ids = seg2_stripped[j][0]
+                            seq = seq + seg2_ids + [sep_id, sep_id]
+                            mask = mask + [1] * (len(seg2_ids) + 2)
+                        result_ids.append(seq)
+                        result_masks.append(mask)
 
-                # Layerwise attention: mix all layers
-                embeddings = self.layer_attn(list(all_layers), enc["attention_mask"])
+                    # Pad
+                    max_len = max(len(s) for s in result_ids)
+                    for j in range(batch_size):
+                        pad_len = max_len - len(result_ids[j])
+                        result_ids[j] = result_ids[j] + [pad_id] * pad_len
+                        result_masks[j] = result_masks[j] + [0] * pad_len
 
-                # CLS token
-                cls_emb = embeddings[:, 0, :]  # [batch, hidden]
+                    return {
+                        "input_ids": torch.tensor(result_ids, dtype=torch.long, device=self.device),
+                        "attention_mask": torch.tensor(result_masks, dtype=torch.long, device=self.device),
+                    }
 
-                # Head
-                scores = self.head(cls_emb).squeeze(-1)  # [batch]
-                all_scores.extend(scores.cpu().numpy().tolist())
+                # Strip special tokens
+                mt_stripped = strip_special_tokens(mt_enc["input_ids"], mt_enc["attention_mask"])
+                src_stripped = strip_special_tokens(src_enc["input_ids"], src_enc["attention_mask"])
+                ref_stripped = strip_special_tokens(ref_enc["input_ids"], ref_enc["attention_mask"])
 
-                # Deep debug: first batch only
+                # Three concatenated inputs
+                enc_mt_src = build_concat_inputs(mt_stripped, src_stripped)
+                enc_mt_ref = build_concat_inputs(mt_stripped, ref_stripped)
+                enc_full = build_concat_inputs(mt_stripped, src_stripped, ref_stripped)
+
+                def encode_and_score(enc_input):
+                    outputs = self.encoder(**enc_input, output_hidden_states=True)
+                    if hasattr(outputs, 'intermediate_hidden_states') and outputs.intermediate_hidden_states is not None:
+                        layers = outputs.intermediate_hidden_states
+                    elif hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
+                        layers = outputs.hidden_states
+                    else:
+                        layers = [outputs.last_hidden_state]
+                    emb = self.layer_attn(list(layers), enc_input["attention_mask"])
+                    return self.head(emb[:, 0, :]).squeeze(-1)
+
+                # Score each input and sum (matching training: loss = sum of 3 losses)
+                s1 = encode_and_score(enc_mt_src)
+                s2 = encode_and_score(enc_mt_ref)
+                s3 = encode_and_score(enc_full)
+                batch_scores = s1 + s2 + s3
+
+                all_scores.extend(batch_scores.cpu().numpy().tolist())
+
                 if i == 0:
-                    # Raw CLS from last layer
-                    raw_cls = all_layers[-1][:, 0, :] if all_layers else None
-                    # Check score variance
-                    scores_np = scores.cpu().numpy()
-                    print(f"    Debug layers={len(all_layers)}, emb={embeddings.shape}, "
-                          f"raw_cls_std={raw_cls.std().item() if raw_cls is not None else 'N/A'}, "
-                          f"attn_cls_std={cls_emb.std().item():.4f}, "
-                          f"scores mean={scores_np.mean():.4f}, std={scores_np.std():.4f}, "
-                          f"scores={[f'{s:.3f}' for s in scores_np[:5]]}")
-
-                    # Print first 3 input tokens for first sample
-                    first_ids = enc["input_ids"][0].cpu().numpy()
-                    first_text = self.tokenizer.decode(first_ids[:20])
-                    print(f"    First input: {first_text}")
+                    scores_np = batch_scores.cpu().numpy()
+                    print(f"    Debug: s1={[f'{x:.3f}' for x in s1.cpu().numpy()[:3]]}, "
+                          f"s2={[f'{x:.3f}' for x in s2.cpu().numpy()[:3]]}, "
+                          f"s3={[f'{x:.3f}' for x in s3.cpu().numpy()[:3]]}")
+                    print(f"    Debug: combined={[f'{x:.3f}' for x in scores_np[:5]]}, "
+                          f"mean={scores_np.mean():.4f}, std={scores_np.std():.4f}")
 
         elapsed = time.time() - t0
         return np.array(all_scores), elapsed
