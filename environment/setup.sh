@@ -12,16 +12,14 @@ echo "Cleaning up old packages..."
 python3 -m pip uninstall -y torch transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet numpy 2>/dev/null || true
 
 # Try installing CUDA torch first, fall back to CPU
-echo "Installing torch..."
-if python3 -m pip install --no-cache-dir "torch>=2.0" --index-url https://download.pytorch.org/whl/cu121 2>/dev/null; then
-    echo "  CUDA torch installed"
-else
-    echo "  CUDA torch install failed, trying CPU..."
-    python3 -m pip install --no-cache-dir "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
-fi
+echo "Installing torch (CUDA 12.1)..."
+python3 -m pip install --no-cache-dir \
+    --timeout 600 \
+    "torch>=2.0" \
+    --index-url https://download.pytorch.org/whl/cu121 \
+    || python3 -m pip install --no-cache-dir --timeout 600 "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
 
-# Install all remaining packages
-echo "Installing transformers, comet, and remaining packages..."
+echo "=== Installing transformers, comet, and remaining packages ==="
 python3 -m pip install --no-cache-dir \
     "numpy<2" \
     scipy \
