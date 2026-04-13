@@ -1,28 +1,17 @@
 #!/bin/bash
-# Full SSA-COMET evaluation job — runs on GPU.
-#
-# Pipeline:
-#   1. Install CUDA torch in runtime (setup.sh has CPU torch)
-#   2. Baseline methods (BLEU, ChrF++)
-#   3. SSA-COMET-MTL on all 11 LPs
-#   4. Merge into scoring/scores.json
+# Full SSA-COMET evaluation job.
+# Uses CPU torch (already installed by setup.sh) for COMET inference.
+# COMET model is ~300MB; CPU inference is acceptable for evaluation.
 
 set -e
 
 cd /home/user
 
 echo "=========================================="
-echo "SSA-COMET Full Evaluation (GPU)"
+echo "SSA-COMET Full Evaluation"
 echo "=========================================="
 echo "Python: $(python3 --version)"
-
-# Install CUDA torch if not already present (for GPU inference)
-echo ""
-echo "[0] Installing torch with CUDA 12.1..."
-if ! python3 -c "import torch; print('Current torch:', torch.__version__)" 2>&1 | grep -q "cu121"; then
-    pip3 install torch --index-url https://download.pytorch.org/whl/cu121 || true
-fi
-python3 -c "import torch; print('torch:', torch.__version__, 'CUDA:', torch.cuda.is_available())"
+python3 -c "import torch; print('torch:', torch.__version__); print('CUDA available:', torch.cuda.is_available())"
 
 mkdir -p scoring/predictions scoring/intermediate
 
@@ -87,7 +76,7 @@ print('Baseline scores written.')
 
 # ── Step 2: SSA-COMET evaluation on all LPs ──────────────────────────────────
 echo ""
-echo "[2/3] Running SSA-COMET-MTL on all 11 LPs (GPU)..."
+echo "[2/3] Running SSA-COMET-MTL on all 11 LPs (CPU)..."
 python3 -c "
 import sys, os, json
 sys.path.insert(0, '/home/user')
@@ -115,7 +104,7 @@ for lp in ALL_LPS:
     print(f'    {len(data)} samples')
 
     comet_data = [{'src': d['src'], 'mt': d['mt'], 'ref': d['ref']} for d in data]
-    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=32, gpus=1)
+    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=16, gpus=0)
 
     if scores is None:
         print(f'    ERROR: COMET inference failed for {lp}')

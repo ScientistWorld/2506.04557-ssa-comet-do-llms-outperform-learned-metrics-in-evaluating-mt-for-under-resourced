@@ -2,4 +2,4 @@ action: submit
 gpus: 0
 test: true
 milestone: method_runs
-notes: "Fixed container.def: moved locale-gen after apt-get install, moved pip installs to setup.sh. Testing container build."
+notes: "Installing torch CUDA in setup.sh. Previous: numpy worked, scipy worked, but torch was missing (wrong Python version). Now installing torch for Python 3.10."

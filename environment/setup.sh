@@ -1,13 +1,13 @@
 #!/bin/bash
 # Environment setup — runs inside container at job startup.
-# Scheduler uses `uv pip install`. CPU torch installed (fast). CUDA torch in job runtime.
+# Scheduler uses `uv pip install` internally.
 
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
-# Install CPU torch (small, fast - ~200MB)
+# Install CPU torch (small, fast - ~200MB, verifies torch works)
 echo "Installing torch (CPU)..."
 uv pip install torch --index-url https://download.pytorch.org/whl/cpu
 
@@ -28,4 +28,3 @@ python3 -c "import transformers; print('transformers:', transformers.__version__
 python3 -c "from comet import load_from_checkpoint; print('comet: OK')"
 
 echo "=== Setup complete ==="
-echo "NOTE: Job runtime will install torch+cu121 for GPU support"
