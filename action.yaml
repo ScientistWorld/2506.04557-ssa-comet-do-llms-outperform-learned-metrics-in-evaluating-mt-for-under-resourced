@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Resumable GPU job. Baselines done (BLEU=0.389, ChrF++=0.501). Running SSA-COMET-MTL. Fixed: overlay Python now searched at /var/apptainer/mnt (ext3) and /squash-root (squashfs)."
+notes: "Resumable GPU job. Baselines done (BLEU=0.389, ChrF++=0.501). Running SSA-COMET-MTL. Fixed: find-based overlay Python discovery in run.sh."
