@@ -111,6 +111,11 @@ class DirectComet:
         self.encoder = AutoModel.from_pretrained(
             encoder_path, local_files_only=True, trust_remote_code=True, add_pooling_layer=False
         )
+        # Ensure hidden states are computed
+        if hasattr(self.encoder, 'encoder'):
+            self.encoder.encoder.output_hidden_states = True
+        elif hasattr(self.encoder, 'config'):
+            self.encoder.config.output_hidden_states = True
         self.encoder.to(device)
         self.encoder.eval()
 
