@@ -3,18 +3,20 @@
 # All packages are provided by the overlay filesystem at compute-node runtime.
 # We print what's available and always succeed — actual verification happens in run.sh.
 
-# Find overlay Python 3.12 — try ext3 overlay mount first, then squashfs
+# Find overlay Python 3.12 by searching mount points
 OVERLAY_PYTHON=""
 OVERLAY_SITE=""
-for mountpt in /var/apptainer/mnt /squash-root; do
-    candidate_python="$mountpt/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
-    candidate_site="$mountpt/usr/local/lib/python3.12/site-packages"
-    if [ -x "$candidate_python" ] && [ -d "$candidate_site" ]; then
-        OVERLAY_PYTHON="$candidate_python"
-        OVERLAY_SITE="$candidate_site"
-        export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
-        export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
-        break
+for mp in /var/apptainer/mnt /squash-root; do
+    if [ -d "$mp" ]; then
+        found=$(find "$mp" -maxdepth 8 -name "python3.12" -type f 2>/dev/null | grep "cpython-3.12" | head -1)
+        if [ -n "$found" ]; then
+            OVERLAY_PYTHON="$found"
+            pybase=$(dirname $(dirname $(dirname "$found")))
+            OVERLAY_SITE="$pybase/lib/python3.12/site-packages"
+            export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
+            export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
+            break
+        fi
     fi
 done
 

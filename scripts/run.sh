@@ -5,29 +5,52 @@
 
 cd /home/user
 
-# Find overlay Python 3.12 by searching common overlay mount points
-# The overlay image is ext3, mounted at /var/apptainer/mnt by Apptainer.
-# Squashfs container base is at /squash-root.
+# Find overlay Python 3.12
+# The ext3 overlay is mounted at /var/apptainer/mnt/<id>/ by Apptainer.
+# The overlay contains Python 3.12 at /usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12
+# and packages at /usr/local/lib/python3.12/site-packages/.
+# We search /var/apptainer/mnt first (ext3 overlay), then /squash-root (squashfs base).
 OVERLAY_PYTHON=""
 OVERLAY_SITE=""
+OVERLAY_ROOT=""
 
-# Check ext3 overlay mount first (mounted by Apptainer), then squashfs
-for mountpt in /var/apptainer/mnt /squash-root; do
-    candidate_python="$mountpt/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
-    candidate_site="$mountpt/usr/local/lib/python3.12/site-packages"
-    if [ -x "$candidate_python" ] && [ -d "$candidate_site" ]; then
-        OVERLAY_PYTHON="$candidate_python"
-        OVERLAY_SITE="$candidate_site"
-        echo "Overlay found at: $mountpt"
-        break
+for mp in /var/apptainer/mnt /squash-root; do
+    # Search for the nested Python 3.12 binary within each mount point
+    if [ -d "$mp" ]; then
+        found=$(find "$mp" -maxdepth 8 -name "python3.12" -type f 2>/dev/null | grep "cpython-3.12" | head -1)
+        if [ -n "$found" ]; then
+            OVERLAY_ROOT="$mp"
+            OVERLAY_PYTHON="$found"
+            # Derive site-packages: /usr/local/cpython-X.Y.Z-.../bin/python3.12 -> /usr/local/lib/python3.Y/site-packages
+            pybase=$(dirname $(dirname $(dirname "$found")))  # go up from bin/
+            OVERLAY_SITE="$pybase/lib/python3.12/site-packages"
+            break
+        fi
     fi
 done
+
+# Fallback: try the nested path directly at common mount points
+if [ -z "$OVERLAY_PYTHON" ]; then
+    for mp in /var/apptainer/mnt /squash-root; do
+        candidate="$mp/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
+        if [ -x "$candidate" ]; then
+            OVERLAY_ROOT="$mp"
+            OVERLAY_PYTHON="$candidate"
+            OVERLAY_SITE="$mp/usr/local/lib/python3.12/site-packages"
+            break
+        fi
+    done
+fi
 
 if [ -n "$OVERLAY_PYTHON" ] && [ -d "$OVERLAY_SITE" ]; then
     export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
     export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
-    echo "Using: $OVERLAY_PYTHON"
-    echo "Site-packages: $OVERLAY_SITE"
+    echo "Overlay root: $OVERLAY_ROOT"
+    echo "Using Python: $OVERLAY_PYTHON"
+else
+    echo "ERROR: Could not find overlay Python 3.12!"
+    echo "Searching filesystem for python3.12..."
+    find / -maxdepth 8 -name "python3.12" -type f 2>/dev/null | head -5
 fi
 
 echo "=========================================="
