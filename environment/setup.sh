@@ -1,17 +1,22 @@
 #!/bin/bash
 # Environment setup — runs inside container at job startup.
 # Python packages are installed via pip.
+# Container has old incompatible packages — uninstall them first.
 
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
-# Install torch (CPU) from PyTorch index first
+# Uninstall any pre-installed incompatible packages
+echo "Cleaning up old packages..."
+python3 -m pip uninstall -y torch transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet 2>/dev/null || true
+
+# Install torch (CPU) from PyTorch index
 echo "Installing torch (CPU)..."
 python3 -m pip install --quiet --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
 
-# Install all remaining packages from PyPI (pip resolves compatible versions)
+# Install all remaining packages from PyPI together (pip resolves compatible versions)
 echo "Installing transformers, comet, and remaining packages..."
 python3 -m pip install --quiet --no-cache-dir \
     numpy scipy sacrebleu transformers unbabel-comet sentencepiece datasets
