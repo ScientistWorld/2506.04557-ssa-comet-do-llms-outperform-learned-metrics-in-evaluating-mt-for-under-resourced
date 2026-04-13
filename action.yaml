@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed: removed --timeout from pip (uv doesn't support it). CUDA 11.8 torch from local wheel (2.2GB). Auto-detect GPU. Checkpointing enabled."
+notes: "Direct COMET inference bypassing unbabel-comet predict(). Loads AfroXLMR + head manually. Layerwise attention (sparsemax). CLS pooling + FF head. Fast GPU without Lightning. Added entmax. 11-LP resumable eval."
