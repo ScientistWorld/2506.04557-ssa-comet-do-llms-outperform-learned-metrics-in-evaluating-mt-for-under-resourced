@@ -3,14 +3,20 @@
 # All packages are provided by the overlay filesystem at compute-node runtime.
 # We print what's available and always succeed — actual verification happens in run.sh.
 
-# Use overlay's Python 3.12 with its site-packages (overlay extracted at /squash-root)
-OVERLAY_PYTHON="/squash-root/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
-OVERLAY_SITE="/squash-root/usr/local/lib/python3.12/site-packages"
-
-if [ -x "$OVERLAY_PYTHON" ] && [ -d "$OVERLAY_SITE" ]; then
-    export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
-    export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
-fi
+# Find overlay Python 3.12 — try ext3 overlay mount first, then squashfs
+OVERLAY_PYTHON=""
+OVERLAY_SITE=""
+for mountpt in /var/apptainer/mnt /squash-root; do
+    candidate_python="$mountpt/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
+    candidate_site="$mountpt/usr/local/lib/python3.12/site-packages"
+    if [ -x "$candidate_python" ] && [ -d "$candidate_site" ]; then
+        OVERLAY_PYTHON="$candidate_python"
+        OVERLAY_SITE="$candidate_site"
+        export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
+        export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
+        break
+    fi
+done
 
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"

@@ -5,12 +5,29 @@
 
 cd /home/user
 
-# Prepend overlay Python 3.12 to PATH so we get packages from overlay's site-packages
-OVERLAY_PYTHON="/squash-root/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
-OVERLAY_SITE="/squash-root/usr/local/lib/python3.12/site-packages"
-if [ -x "$OVERLAY_PYTHON" ] && [ -d "$OVERLAY_SITE" ]; then
+# Find overlay Python 3.12 by searching common overlay mount points
+# The overlay image is ext3, mounted at /var/apptainer/mnt by Apptainer.
+# Squashfs container base is at /squash-root.
+OVERLAY_PYTHON=""
+OVERLAY_SITE=""
+
+# Check ext3 overlay mount first (mounted by Apptainer), then squashfs
+for mountpt in /var/apptainer/mnt /squash-root; do
+    candidate_python="$mountpt/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
+    candidate_site="$mountpt/usr/local/lib/python3.12/site-packages"
+    if [ -x "$candidate_python" ] && [ -d "$candidate_site" ]; then
+        OVERLAY_PYTHON="$candidate_python"
+        OVERLAY_SITE="$candidate_site"
+        echo "Overlay found at: $mountpt"
+        break
+    fi
+done
+
+if [ -n "$OVERLAY_PYTHON" ] && [ -d "$OVERLAY_SITE" ]; then
     export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
     export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
+    echo "Using: $OVERLAY_PYTHON"
+    echo "Site-packages: $OVERLAY_SITE"
 fi
 
 echo "=========================================="
