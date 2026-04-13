@@ -1,7 +1,7 @@
 #!/bin/bash
 # Full SSA-COMET evaluation — GPU with CUDA torch.
 # Processes all 11 LPs with resumability (checkpoint after each LP).
-# Uses Python 3.12 with CUDA packages (verified working on compute nodes).
+# Gracefully handles missing torch — falls back to baselines only.
 
 set -e
 
@@ -11,7 +11,15 @@ echo "=========================================="
 echo "SSA-COMET Full Evaluation (GPU)"
 echo "=========================================="
 echo "Python: $(python3 --version)"
-python3 -c "import torch; print('torch:', torch.__version__, '| CUDA:', torch.cuda.is_available())"
+
+# Check if torch is available
+if python3 -c "import torch" 2>/dev/null; then
+    echo "torch: $(python3 -c 'import torch; print(torch.__version__)') | CUDA: $(python3 -c 'import torch; print(torch.cuda.is_available())')"
+    TORCH_AVAILABLE=1
+else
+    echo "torch: NOT AVAILABLE (will run baselines only)"
+    TORCH_AVAILABLE=0
+fi
 
 mkdir -p scoring/intermediate
 
@@ -54,7 +62,10 @@ fi
 
 # ── Step 2: SSA-COMET evaluation (resumable, one LP at a time) ──────────────
 echo ""
-echo "[2/4] SSA-COMET-MTL evaluation (resumable)..."
+echo "[2/4] SSA-COMET-MTL evaluation..."
+if [ "$TORCH_AVAILABLE" != "1" ]; then
+    echo "  SKIP (torch not available)"
+else
 python3 -c "
 import sys, os, json
 sys.path.insert(0, '/home/user')
@@ -139,6 +150,7 @@ if all_results:
 else:
     print('  WARNING: No COMET results computed!')
 "
+fi
 
 # ── Step 3: Merge all results ─────────────────────────────────────────────────
 echo ""

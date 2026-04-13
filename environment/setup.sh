@@ -4,6 +4,11 @@
 # This script runs during both container build (fakeroot) and job execution.
 # We print what's available and always succeed — actual verification happens in run.sh.
 
+# Ensure overlay Python 3.12 is used (overlay's site-packages are built for py3.12)
+if [ -f /squash-root/usr/local/bin/python3 ]; then
+    export PATH="/squash-root/usr/local/bin:$PATH"
+fi
+
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
