@@ -1,82 +1,60 @@
 #!/bin/bash
-# Full SSA-COMET evaluation job.
-# Uses CPU torch (already installed by setup.sh) for COMET inference.
-# COMET model is ~300MB; CPU inference is acceptable for evaluation.
+# Full SSA-COMET evaluation — GPU with CUDA torch.
+# Processes all 11 LPs with resumability (checkpoint after each LP).
+# Uses Python 3.12 with CUDA packages (verified working on compute nodes).
 
 set -e
 
 cd /home/user
 
 echo "=========================================="
-echo "SSA-COMET Full Evaluation"
+echo "SSA-COMET Full Evaluation (GPU)"
 echo "=========================================="
 echo "Python: $(python3 --version)"
-python3 -c "import torch; print('torch:', torch.__version__); print('CUDA available:', torch.cuda.is_available())"
+python3 -c "import torch; print('torch:', torch.__version__, '| CUDA:', torch.cuda.is_available())"
 
-mkdir -p scoring/predictions scoring/intermediate
+mkdir -p scoring/intermediate
 
-# ── Step 1: Baseline methods ──────────────────────────────────────────────────
+# ── Step 1: Run baseline methods ─────────────────────────────────────────────
 echo ""
-echo "[1/3] Running baseline methods (BLEU + ChrF++)..."
-python3 -c "
+echo "[1/4] Baseline methods..."
+if [ -f scoring/intermediate/baseline_scores.json ]; then
+    echo "  Skipping (already computed)"
+else
+    python3 -c "
 import sys, json
 sys.path.insert(0, '/home/user')
-
 import numpy as np
 from scipy.stats import spearmanr, pearsonr
 from eval.data_loader import load_ssa_mte_test
 from eval.baseline_metrics import compute_bleu, compute_chrf
 
-ALL_LPS = [
-    'eng-amh', 'eng-hau', 'eng-kik', 'eng-kin', 'eng-luo',
-    'eng-twi', 'eng-yor', 'fra-ewe', 'fra-wol', 'por-vmw', 'por-nya'
-]
-
-bleu_spearman_list, chrf_spearman_list = [], []
-bleu_pearson_list, chrf_pearson_list = [], []
-
+ALL_LPS = ['eng-amh','eng-hau','eng-kik','eng-kin','eng-luo','eng-twi','eng-yor','fra-ewe','fra-wol','por-vmw','por-nya']
+bleu_s, chrf_s, bleu_p, chrf_p = [], [], [], []
 for lp in ALL_LPS:
-    print(f'  {lp}...')
     data = load_ssa_mte_test(lp)
-    human = np.array([d['z_score'] for d in data])
-    bleu_scores = np.array([compute_bleu(d['mt'], d['ref']) for d in data])
-    chrf_scores = np.array([compute_chrf(d['mt'], d['ref']) for d in data])
+    h = np.array([d['z_score'] for d in data])
+    b = np.array([compute_bleu(d['mt'],d['ref']) for d in data])
+    c = np.array([compute_chrf(d['mt'],d['ref']) for d in data])
+    bleu_s.append(spearmanr(b,h)[0] if np.std(b)>1e-8 else 0.0)
+    chrf_s.append(spearmanr(c,h)[0] if np.std(c)>1e-8 else 0.0)
+    bleu_p.append(pearsonr(b,h)[0] if np.std(b)>1e-8 else 0.0)
+    chrf_p.append(pearsonr(c,h)[0] if np.std(c)>1e-8 else 0.0)
+    print(f'  {lp}: BLEU={bleu_s[-1]:.3f}, ChrF++={chrf_s[-1]:.3f}')
 
-    bleu_s = spearmanr(bleu_scores, human)[0] if np.std(bleu_scores) > 1e-8 else 0.0
-    chrf_s = spearmanr(chrf_scores, human)[0] if np.std(chrf_scores) > 1e-8 else 0.0
-    bleu_p = pearsonr(bleu_scores, human)[0] if np.std(bleu_scores) > 1e-8 else 0.0
-    chrf_p = pearsonr(chrf_scores, human)[0] if np.std(chrf_scores) > 1e-8 else 0.0
-
-    print(f'    BLEU: Spearman={bleu_s:.3f}, ChrF++: Spearman={chrf_s:.3f}')
-    bleu_spearman_list.append(bleu_s)
-    chrf_spearman_list.append(chrf_s)
-    bleu_pearson_list.append(bleu_p)
-    chrf_pearson_list.append(chrf_p)
-
-avg_bleu_s = float(np.mean(bleu_spearman_list))
-avg_chrf_s = float(np.mean(chrf_spearman_list))
-avg_bleu_p = float(np.mean(bleu_pearson_list))
-avg_chrf_p = float(np.mean(chrf_pearson_list))
-print(f'\n  AVERAGES: BLEU Spearman={avg_bleu_s:.3f}, ChrF++ Spearman={avg_chrf_s:.3f}')
-
-scores = {
-    'experiments': {
-        'ssa_mte_mte': {
-            'results': {
-                'bleu': {'type': 'baseline', 'spearman_r': avg_bleu_s, 'pearson_r': avg_bleu_p},
-                'chrf++': {'type': 'baseline', 'spearman_r': avg_chrf_s, 'pearson_r': avg_chrf_p},
-            }
-        }
-    }
-}
-with open('scoring/intermediate/baseline_scores.json', 'w') as f:
+scores = {'experiments': {'ssa_mte_mte': {'results': {
+    'bleu': {'type':'baseline','spearman_r':float(np.mean(bleu_s)),'pearson_r':float(np.mean(bleu_p))},
+    'chrf++': {'type':'baseline','spearman_r':float(np.mean(chrf_s)),'pearson_r':float(np.mean(chrf_p))}
+}}}}
+with open('scoring/intermediate/baseline_scores.json','w') as f:
     json.dump(scores, f, indent=2)
-print('Baseline scores written.')
+print(f'  Avg: BLEU={np.mean(bleu_s):.3f}, ChrF++={np.mean(chrf_s):.3f}')
 "
+fi
 
-# ── Step 2: SSA-COMET evaluation on all LPs ──────────────────────────────────
+# ── Step 2: SSA-COMET evaluation (resumable, one LP at a time) ──────────────
 echo ""
-echo "[2/3] Running SSA-COMET-MTL on all 11 LPs (CPU)..."
+echo "[2/4] SSA-COMET-MTL evaluation (resumable)..."
 python3 -c "
 import sys, os, json
 sys.path.insert(0, '/home/user')
@@ -90,52 +68,81 @@ from eval.data_loader import load_ssa_mte_test
 from eval.comet_inference import run_comet_model
 
 MODEL_PATH = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
-ALL_LPS = [
-    'eng-amh', 'eng-hau', 'eng-kik', 'eng-kin', 'eng-luo',
-    'eng-twi', 'eng-yor', 'fra-ewe', 'fra-wol', 'por-vmw', 'por-nya'
-]
+ALL_LPS = ['eng-amh','eng-hau','eng-kik','eng-kin','eng-luo','eng-twi','eng-yor','fra-ewe','fra-wol','por-vmw','por-nya']
 
+checkpoint_file = 'scoring/intermediate/comet_checkpoint.json'
+completed = set()
 all_results = {}
-spearman_list, pearson_list = [], []
 
+# Load checkpoint if exists
+if os.path.exists(checkpoint_file):
+    with open(checkpoint_file) as f:
+        ckpt = json.load(f)
+    completed = set(ckpt.get('completed', []))
+    all_results = ckpt.get('results', {})
+    print(f'  Resuming from checkpoint. Already completed: {sorted(completed)}')
+
+# Process each LP
 for lp in ALL_LPS:
-    print(f'  {lp}...')
+    if lp in completed:
+        print(f'  {lp}: SKIP (already done)')
+        continue
+
+    print(f'  {lp}: Processing...')
+    sys.stdout.flush()
+
     data = load_ssa_mte_test(lp)
     print(f'    {len(data)} samples')
+    sys.stdout.flush()
 
-    comet_data = [{'src': d['src'], 'mt': d['mt'], 'ref': d['ref']} for d in data]
-    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=16, gpus=0)
+    comet_data = [{'src':d['src'],'mt':d['mt'],'ref':d['ref']} for d in data]
+    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=32, gpus=1)
 
     if scores is None:
-        print(f'    ERROR: COMET inference failed for {lp}')
+        print(f'    ERROR: COMET failed for {lp}')
         continue
 
     human = np.array([d['z_score'] for d in data])
     sr = float(spearmanr(scores, human)[0])
     pr = float(pearsonr(scores, human)[0])
     print(f'    Spearman={sr:.3f}, Pearson={pr:.3f}')
+    sys.stdout.flush()
 
-    all_results[f'ssa_comet_{lp}'] = {'type': 'proposed', 'spearman_r': sr, 'pearson_r': pr}
-    spearman_list.append(sr)
-    pearson_list.append(pr)
+    all_results[f'ssa_comet_{lp}'] = {'type':'proposed','spearman_r':sr,'pearson_r':pr}
+    completed.add(lp)
 
-avg_sr = float(np.mean(spearman_list))
-avg_pr = float(np.mean(pearson_list))
-print(f'\n  SSA-COMET-MTL Average: Spearman={avg_sr:.3f}, Pearson={avg_pr:.3f}')
+    # Save checkpoint after each LP
+    with open(checkpoint_file,'w') as f:
+        json.dump({'completed':sorted(completed),'results':all_results}, f, indent=2)
+    print(f'    Checkpoint saved ({len(completed)}/{len(ALL_LPS)} LPs done)')
+    sys.stdout.flush()
 
-all_results['ssa_comet_mtl'] = {'type': 'proposed', 'spearman_r': avg_sr, 'pearson_r': avg_pr}
-scores = {'experiments': {'ssa_mte_mte': {'results': all_results}}}
-with open('scoring/intermediate/comet_scores.json', 'w') as f:
-    json.dump(scores, f, indent=2)
+# Compute and save final averages
+if all_results:
+    avg_sr = np.mean([v['spearman_r'] for v in all_results.values() if 'ssa_comet_' in k for k,v in all_results.items()])
+    # Recompute properly
+    sr_vals = [v['spearman_r'] for k,v in all_results.items() if k.startswith('ssa_comet_') and not k.endswith('_mtl')]
+    pr_vals = [v['pearson_r'] for k,v in all_results.items() if k.startswith('ssa_comet_') and not k.endswith('_mtl')]
+    if sr_vals:
+        all_results['ssa_comet_mtl'] = {'type':'proposed','spearman_r':float(np.mean(sr_vals)),'pearson_r':float(np.mean(pr_vals))}
+        print(f'\\n  SSA-COMET-MTL avg: Spearman={np.mean(sr_vals):.3f}, Pearson={np.mean(pr_vals):.3f}')
 
-print('\n  Per-LP Spearman:')
-for lp, sr in zip(ALL_LPS, spearman_list):
-    print(f'    {lp}: {sr:.3f}')
+    with open('scoring/intermediate/comet_scores.json','w') as f:
+        json.dump({'experiments':{'ssa_mte_mte':{'results':all_results}}}, f, indent=2)
+    print('  Comet scores saved.')
+
+    print('\\n  Per-LP Spearman:')
+    for lp in ALL_LPS:
+        key = f'ssa_comet_{lp}'
+        if key in all_results:
+            print(f'    {lp}: {all_results[key][\"spearman_r\"]:.3f}')
+else:
+    print('  WARNING: No COMET results computed!')
 "
 
-# ── Step 3: Merge results ─────────────────────────────────────────────────────
+# ── Step 3: Merge all results ─────────────────────────────────────────────────
 echo ""
-echo "[3/3] Merging results into scoring/scores.json..."
+echo "[3/4] Merging results..."
 python3 -c "
 import json, os
 
@@ -158,13 +165,12 @@ for fname in ['scoring/intermediate/baseline_scores.json', 'scoring/intermediate
 with open('scoring/scores.json', 'w') as f:
     json.dump(scores, f, indent=2)
 
-print('Results summary:')
-for exp_name, exp_data in scores.get('experiments', {}).items():
-    for method, results in exp_data.get('results', {}).items():
-        sr = results.get('spearman_r', 'N/A')
-        pr = results.get('pearson_r', 'N/A')
-        tag = '(paper: 0.387)' if method == 'bleu' else '(paper: 0.498)' if method == 'chrf++' else '(paper: 0.639)' if method == 'ssa_comet_mtl' else ''
-        print(f'  {method}: Spearman={sr:.3f if isinstance(sr, float) else sr}, Pearson={pr:.3f if isinstance(pr, float) else pr} {tag}')
+print('Results:')
+for method, results in sorted(scores.get('experiments',{}).get('ssa_mte_mte',{}).get('results',{}).items()):
+    sr = results.get('spearman_r', 'N/A')
+    pr = results.get('pearson_r', 'N/A')
+    ref = '(paper: 0.387)' if method=='bleu' else '(paper: 0.498)' if method=='chrf++' else '(paper: 0.639)' if method=='ssa_comet_mtl' else ''
+    print(f'  {method}: Spearman={sr:.3f if isinstance(sr,float) else sr}, Pearson={pr:.3f if isinstance(pr,float) else pr} {ref}')
 "
 
 echo ""
