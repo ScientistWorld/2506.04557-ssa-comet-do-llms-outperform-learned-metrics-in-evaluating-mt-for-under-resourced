@@ -1,30 +1,15 @@
 #!/bin/bash
 # Environment setup — runs inside container at job startup.
-# Installs all Python packages needed for SSA-COMET evaluation.
+# Packages are pre-installed in the overlay at /home/user/.local.
+# This script verifies the environment is ready.
 
 set -e
 
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
-# Install numpy and scipy from PyPI first (not on PyTorch index)
-echo "Installing numpy..."
-pip3 install --no-cache-dir --index-url https://pypi.org/simple/ numpy
-
-echo "Installing scipy..."
-pip3 install --no-cache-dir --index-url https://pypi.org/simple/ scipy
-
-# Install torch from PyTorch index (GPU support)
-echo "Installing torch..."
-pip3 install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cu121
-
-# Install remaining packages
-echo "Installing transformers, datasets, sentencepiece, sacrebleu..."
-pip3 install --no-cache-dir transformers datasets sentencepiece sacrebleu
-
-# Install unbabel-comet
-echo "Installing unbabel-comet..."
-pip3 install --no-cache-dir unbabel-comet
+# Add .local packages to Python path so the system Python can find them
+export PYTHONPATH="/home/user/.local:$PYTHONPATH"
 
 echo "=== Verifying installations ==="
 python3 -c "import numpy; print('numpy:', numpy.__version__)"
