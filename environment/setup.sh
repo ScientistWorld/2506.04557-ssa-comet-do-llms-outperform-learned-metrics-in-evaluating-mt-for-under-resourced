@@ -1,7 +1,6 @@
 #!/bin/bash
 # Environment setup — runs inside container at job startup.
-# Python packages are installed via pip.
-# Container has old incompatible packages — uninstall them first.
+# Python packages are installed via pip with pinned compatible versions.
 
 set -e
 
@@ -10,16 +9,22 @@ echo "Python: $(python3 --version)"
 
 # Uninstall any pre-installed incompatible packages
 echo "Cleaning up old packages..."
-python3 -m pip uninstall -y torch transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet 2>/dev/null || true
+python3 -m pip uninstall -y torch transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet numpy 2>/dev/null || true
 
-# Install torch (CPU) from PyTorch index
-echo "Installing torch (CPU)..."
-python3 -m pip install --quiet --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
+# Install torch from PyTorch index (CPU)
+echo "Installing torch 2.0.1 (CPU)..."
+python3 -m pip install --quiet --no-cache-dir "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
 
-# Install all remaining packages from PyPI together (pip resolves compatible versions)
+# Install all remaining packages with pinned versions (compatible with torch 2.x)
 echo "Installing transformers, comet, and remaining packages..."
 python3 -m pip install --quiet --no-cache-dir \
-    numpy scipy sacrebleu transformers unbabel-comet sentencepiece datasets
+    "numpy<2" \
+    scipy \
+    sacrebleu \
+    "transformers>=4.30,<5.0" \
+    "unbabel-comet>=2.0" \
+    sentencepiece \
+    datasets
 
 echo "=== Verifying installations ==="
 python3 -c "import numpy; print('numpy:', numpy.__version__)"
