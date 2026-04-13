@@ -73,7 +73,8 @@ if [ "$TORCH_AVAILABLE" != "1" ]; then
 else
 python3 << 'PYEOF'
 import sys, os, json, time
-sys.path.insert(0, '/home/user')
+sys.path.insert(0, '/home/user/.local')  # local comet with multitask module
+sys.path.insert(0, '/home/user')         # eval/ module
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
 os.environ['COMET_CACHE_DIR'] = '/home/user/shared/hf_cache'

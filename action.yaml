@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Root cause: input format wrong. Model uses 3-way multi-task: [mt,src]->score1 + [mt,ref]->score2 + [mt,src,ref]->score3, summed. Switching to comet library's CometDirectInference using UnifiedMetric.load_from_checkpoint + forward() calls. Cleared checkpoint."
+notes: "Fix: sys.path.insert(0, '/home/user/.local') for local comet v2.2.7 with multitask module. Also add /home/user for eval module. Switched to CometDirectInference with 3-way multi-task format."

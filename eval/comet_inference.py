@@ -8,6 +8,11 @@ os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
 os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
 os.environ.setdefault("COMET_CACHE_DIR", "/home/user/shared/hf_cache")
 
+# Prepend local comet source to sys.path so we get the full package with multitask
+LOCAL_COMET = "/home/user/.local"
+if LOCAL_COMET not in sys.path:
+    sys.path.insert(0, LOCAL_COMET)
+
 import numpy as np
 import torch
 from typing import List, Dict
