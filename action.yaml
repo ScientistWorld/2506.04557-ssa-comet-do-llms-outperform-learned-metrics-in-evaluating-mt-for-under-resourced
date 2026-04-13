@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed: XLMR-XL uses intermediate_hidden_states not hidden_states. Enable output_hidden_states. Model loaded on H100 successfully. Direct inference: AfroXLMR + layerwise attention + CLS + FF head. Resumable 11-LP eval."
+notes: "Fixed LayerwiseAttention crash: 1D tensor + torch.stack instead of ParameterList + torch.cat. Layer weights extracted from ckpt. Model loads, crashes on first inference. Resubmitting fixed version."
