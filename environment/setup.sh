@@ -64,7 +64,8 @@ python3 -m pip install --no-cache-dir \
     "transformers>=4.30,<5.0" \
     "unbabel-comet>=2.0" \
     sentencepiece \
-    datasets
+    datasets \
+    entmax
 
 echo "=== Verifying installations ==="
 python3 -c "import numpy; print('numpy:', numpy.__version__)"
