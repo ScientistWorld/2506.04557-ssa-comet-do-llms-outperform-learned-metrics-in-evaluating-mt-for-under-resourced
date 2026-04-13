@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Resumable GPU job. Baselines done (BLEU=0.389, ChrF++=0.501). Running SSA-COMET-MTL on all 11 LPs with per-LP checkpointing."
+notes: "Resumable GPU job. Baselines done (BLEU=0.389, ChrF++=0.501). Running SSA-COMET-MTL on all 11 LPs with per-LP checkpointing. Setup.sh fixed - all checks non-fatal."
