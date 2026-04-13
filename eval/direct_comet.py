@@ -43,25 +43,29 @@ class LayerwiseAttention(nn.Module):
         else:
             self.transform_fn = torch.softmax
 
+        # Use a single 1D parameter tensor for layer weights (not ParameterList)
         if layer_weights is None:
             layer_weights = [0.0] * num_layers
-        self.scalar_params = nn.ParameterList([
-            nn.Parameter(torch.FloatTensor([layer_weights[i]])) for i in range(num_layers)
-        ])
-        self.gamma = nn.Parameter(torch.FloatTensor([1.0]))
+        self.layer_weights = nn.Parameter(torch.tensor(layer_weights, dtype=torch.float32))
+        self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32))
 
     def forward(self, tensors: List[torch.Tensor], mask: Optional[torch.Tensor] = None) -> torch.Tensor:
-        weights = torch.cat([p.squeeze(-1) for p in self.scalar_params])
-        normed_weights = self.transform_fn(weights, dim=0)
-        normed_weights = torch.split(normed_weights, 1)
+        weights = self.layer_weights  # 1D tensor [num_layers]
+        normed_weights = self.transform_fn(weights, dim=0)  # [num_layers]
+        normed_weights = normed_weights.unsqueeze(-1)  # [num_layers, 1]
 
         if not self.layer_norm:
-            pieces = [w * t for w, t in zip(normed_weights, tensors)]
-            return self.gamma * sum(pieces)
+            # Stack tensors and multiply
+            stacked = torch.stack(tensors, dim=0)  # [num_layers, batch, seq, hidden]
+            weighted = normed_weights.unsqueeze(1).unsqueeze(2) * stacked  # broadcast
+            return self.gamma * weighted.sum(0)  # [batch, seq, hidden]
         else:
-            mask_f = mask.float().unsqueeze(-1)
+            mask_f = mask.float().unsqueeze(-1)  # [batch, seq, 1]
+            stacked = torch.stack(tensors, dim=0)  # [num_layers, batch, seq, hidden]
             pieces = []
-            for w, tensor in zip(normed_weights, tensors):
+            for i in range(len(tensors)):
+                w = normed_weights[i]  # scalar
+                tensor = tensors[i]  # [batch, seq, hidden]
                 masked = tensor * mask_f
                 mean = masked.sum(1) / mask_f.sum(1).clamp(min=1)
                 variance = (((masked - mean.unsqueeze(1)) ** 2) * mask_f).sum(1) / mask_f.sum(1).clamp(min=1e-12)
@@ -133,17 +137,15 @@ class DirectComet:
         num_layers = 25  # 24 transformer layers + embeddings for XLM-R
         layer_transformation = hparams.get("layer_transformation", "sparsemax")
         layer_norm = hparams.get("layer_norm", False)
-        layer_weights = None
 
+        # Extract layer weights from checkpoint
+        import re
+        layer_weights = [0.0] * num_layers
         for k, v in state_dict.items():
-            if "layerwise_attention" in k and "scalar_parameters" in k:
-                # Extract layer weights from checkpoint
-                import re
+            if "layerwise_attention.scalar_parameters" in k:
                 m = re.search(r"layerwise_attention\.scalar_parameters\.(\d+)", k)
-                if m and layer_weights is None:
-                    layer_weights = [0.0] * num_layers
                 if m:
-                    layer_weights[int(m.group(1))] = v.item()
+                    layer_weights[int(m.group(1))] = v.item() if hasattr(v, 'item') else float(v)
 
         self.layer_attn = LayerwiseAttention(
             num_layers=num_layers,
@@ -164,23 +166,14 @@ class DirectComet:
             dropout=dropout,
         )
 
-        # Load head weights
+        # Load head weights (strip "head." prefix)
         head_sd = {}
-        layer_sd = {}
         for k, v in state_dict.items():
             if k.startswith("head."):
-                head_sd[k[5:]] = v  # Remove "head." prefix
-            elif k.startswith("layerwise_attention."):
-                layer_sd[k[19:]] = v  # Remove "layerwise_attention." prefix
-            else:
-                # Check if it's a direct key
-                if "estimator" in k or any(f".{i}." in k for i in range(5)):
-                    head_sd[k] = v
-                elif "scalar" in k or "gamma" in k:
-                    layer_sd[k] = v
+                head_sd[k[5:]] = v
 
         self.head.load_state_dict(head_sd, strict=False)
-        self.layer_attn.load_state_dict(layer_sd, strict=False)
+        print(f"  Loaded head weights: {list(head_sd.keys())[:5]}")
 
         self.head.to(device)
         self.head.eval()
