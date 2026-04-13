@@ -67,7 +67,7 @@ if [ "$TORCH_AVAILABLE" != "1" ]; then
     echo "  SKIP (torch not available)"
 else
 python3 -c "
-import sys, os, json
+import sys, os, json, time
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
@@ -99,6 +99,7 @@ for lp in ALL_LPS:
         print(f'  {lp}: SKIP (already done)')
         continue
 
+    t0 = time.time()
     print(f'  {lp}: Processing...')
     sys.stdout.flush()
 
@@ -107,7 +108,7 @@ for lp in ALL_LPS:
     sys.stdout.flush()
 
     comet_data = [{'src':d['src'],'mt':d['mt'],'ref':d['ref']} for d in data]
-    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=32, gpus=1)
+    scores = run_comet_model(MODEL_PATH, comet_data, batch_size=32, gpus=0)
 
     if scores is None:
         print(f'    ERROR: COMET failed for {lp}')
@@ -116,7 +117,8 @@ for lp in ALL_LPS:
     human = np.array([d['z_score'] for d in data])
     sr = float(spearmanr(scores, human)[0])
     pr = float(pearsonr(scores, human)[0])
-    print(f'    Spearman={sr:.3f}, Pearson={pr:.3f}')
+    elapsed = time.time() - t0
+    print(f'    Spearman={sr:.3f}, Pearson={pr:.3f} ({elapsed:.0f}s)')
     sys.stdout.flush()
 
     all_results[f'ssa_comet_{lp}'] = {'type':'proposed','spearman_r':sr,'pearson_r':pr}
