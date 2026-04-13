@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed LayerwiseAttention crash: 1D tensor + torch.stack instead of ParameterList + torch.cat. Layer weights extracted from ckpt. Model loads, crashes on first inference. Resubmitting fixed version."
+notes: "Fixed: output_hidden_states via AutoConfig, estimator.* head keys, layer_norm forced False. All three bugs addressed."

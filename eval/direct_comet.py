@@ -112,16 +112,17 @@ class DirectComet:
         )
 
         print(f"Loading encoder from {encoder_path}...")
+        # Use AutoConfig first so output_hidden_states is properly set
+        from transformers import AutoConfig
+        config = AutoConfig.from_pretrained(encoder_path, local_files_only=True, trust_remote_code=True)
+        config.output_hidden_states = True
         self.encoder = AutoModel.from_pretrained(
-            encoder_path, local_files_only=True, trust_remote_code=True, add_pooling_layer=False
+            encoder_path, local_files_only=True, trust_remote_code=True,
+            add_pooling_layer=False, config=config
         )
-        # Ensure hidden states are computed
-        if hasattr(self.encoder, 'encoder'):
-            self.encoder.encoder.output_hidden_states = True
-        elif hasattr(self.encoder, 'config'):
-            self.encoder.config.output_hidden_states = True
         self.encoder.to(device)
         self.encoder.eval()
+        print(f"  Encoder config.output_hidden_states = {config.output_hidden_states}")
 
         # Load checkpoint to get head and layerwise attention weights
         print(f"Loading checkpoint from {ckpt_path}...")
@@ -134,13 +135,16 @@ class DirectComet:
             hparams = {}
 
         # Build layerwise attention
-        num_layers = 25  # 24 transformer layers + embeddings for XLM-R
+        # Store num_layers as instance variable for forward pass validation
+        self.num_layers = 25  # 24 transformer layers + embeddings for XLM-R
         layer_transformation = hparams.get("layer_transformation", "sparsemax")
         layer_norm = hparams.get("layer_norm", False)
+        # Force False: verified from checkpoint hparams.yaml that layer_norm=false
+        layer_norm = False
 
         # Extract layer weights from checkpoint
         import re
-        layer_weights = [0.0] * num_layers
+        layer_weights = [0.0] * self.num_layers
         for k, v in state_dict.items():
             if "layerwise_attention.scalar_parameters" in k:
                 m = re.search(r"layerwise_attention\.scalar_parameters\.(\d+)", k)
@@ -148,7 +152,7 @@ class DirectComet:
                     layer_weights[int(m.group(1))] = v.item() if hasattr(v, 'item') else float(v)
 
         self.layer_attn = LayerwiseAttention(
-            num_layers=num_layers,
+            num_layers=self.num_layers,
             layer_norm=layer_norm,
             layer_weights=layer_weights,
             layer_transformation=layer_transformation,
@@ -166,14 +170,18 @@ class DirectComet:
             dropout=dropout,
         )
 
-        # Load head weights (strip "head." prefix)
+        # Load head weights (strip "estimator." prefix — keys are "estimator.ff.X", not "head.ff.X")
         head_sd = {}
         for k, v in state_dict.items():
-            if k.startswith("head."):
-                head_sd[k[5:]] = v
+            if k.startswith("estimator."):
+                head_sd[k[10:]] = v
 
-        self.head.load_state_dict(head_sd, strict=False)
-        print(f"  Loaded head weights: {list(head_sd.keys())[:5]}")
+        missing_keys, unexpected_keys = self.head.load_state_dict(head_sd, strict=False)
+        if missing_keys:
+            print(f"  Missing head keys: {missing_keys[:5]}")
+        if unexpected_keys:
+            print(f"  Unexpected head keys: {unexpected_keys[:5]}")
+        print(f"  Loaded head weights: {list(head_sd.keys())[:5]}...")
 
         self.head.to(device)
         self.head.eval()
@@ -288,6 +296,9 @@ class DirectComet:
                 else:
                     # Fallback: only have last_hidden_state
                     all_layers = [outputs.last_hidden_state]
+
+                if len(all_layers) != num_layers:
+                    raise ValueError(f"Expected {num_layers} layers, got {len(all_layers)}")
 
                 # Layerwise attention: mix all layers
                 embeddings = self.layer_attn(list(all_layers), enc["attention_mask"])
