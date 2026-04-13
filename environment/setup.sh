@@ -1,6 +1,6 @@
 #!/bin/bash
 # Environment setup — runs inside container at job startup.
-# Python packages are installed via pip with pinned compatible versions.
+# Python packages are installed via pip.
 
 set -e
 
@@ -11,13 +11,18 @@ echo "Python: $(python3 --version)"
 echo "Cleaning up old packages..."
 python3 -m pip uninstall -y torch transformers pytorch-lightning torchmetrics sentencepiece datasets unbabel-comet numpy 2>/dev/null || true
 
-# Install torch from PyTorch index (CPU)
-echo "Installing torch 2.0.1 (CPU)..."
-python3 -m pip install --quiet --no-cache-dir "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
+# Try installing CUDA torch first, fall back to CPU
+echo "Installing torch..."
+if python3 -m pip install --no-cache-dir "torch>=2.0" --index-url https://download.pytorch.org/whl/cu121 2>/dev/null; then
+    echo "  CUDA torch installed"
+else
+    echo "  CUDA torch install failed, trying CPU..."
+    python3 -m pip install --no-cache-dir "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
+fi
 
-# Install all remaining packages with pinned versions (compatible with torch 2.x)
+# Install all remaining packages
 echo "Installing transformers, comet, and remaining packages..."
-python3 -m pip install --quiet --no-cache-dir \
+python3 -m pip install --no-cache-dir \
     "numpy<2" \
     scipy \
     sacrebleu \
