@@ -1,11 +1,17 @@
 #!/bin/bash
 # Full SSA-COMET evaluation — GPU with CUDA torch.
 # Processes all 11 LPs with resumability (checkpoint after each LP).
-# Gracefully handles missing torch — falls back to baselines only.
-
-set -e
+# Uses overlay's Python 3.12 with all packages pre-loaded.
 
 cd /home/user
+
+# Prepend overlay Python 3.12 to PATH so we get packages from overlay's site-packages
+OVERLAY_PYTHON="/squash-root/usr/local/cpython-3.12.13-linux-x86_64-gnu/bin/python3.12"
+OVERLAY_SITE="/squash-root/usr/local/lib/python3.12/site-packages"
+if [ -x "$OVERLAY_PYTHON" ] && [ -d "$OVERLAY_SITE" ]; then
+    export PATH="$(dirname $OVERLAY_PYTHON):$PATH"
+    export PYTHONPATH="$OVERLAY_SITE:$PYTHONPATH"
+fi
 
 echo "=========================================="
 echo "SSA-COMET Full Evaluation (GPU)"
