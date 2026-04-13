@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Resumable GPU job. Baselines done (BLEU=0.389, ChrF++=0.501). Running SSA-COMET-MTL. Fixed: find-based overlay Python discovery in run.sh."
+notes: "CPU COMET inference. Packages installed (torch>=2, numpy<2, transformers<5). Resumable 11-LP eval. Previous job got to eng-amh before cancel."
