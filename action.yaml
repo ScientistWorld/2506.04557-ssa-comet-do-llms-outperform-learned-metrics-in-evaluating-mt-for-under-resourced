@@ -2,4 +2,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Try XLMRobertaXLModel first (fallback to AutoModel). Pass output_hidden_states=True to forward. num_layers from encoder config. Added debug output for hidden states count and embeddings."
+notes: "Root cause: XLMRobertaXLModel can't load standard XLMR weights (roberta. prefix keys). Fix: inspect safetensors header, detect architecture from key patterns, use AutoModel for standard XLMR. Override config.hidden_size/num_layers from safetensors. Cleared checkpoint for full re-run."

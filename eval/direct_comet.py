@@ -112,26 +112,81 @@ class DirectComet:
         )
 
         print(f"Loading encoder from {encoder_path}...")
+
+        # Detect architecture from safetensors header to avoid loading mismatched weights
+        safetensors_path = os.path.join(encoder_path, "model.safetensors")
+        detected_hidden_size = None
+        detected_num_layers = None
+        has_xl_structure = False
+        sample_keys = []
+
+        if os.path.exists(safetensors_path):
+            from safetensors.torch import safe_open
+            all_keys = []
+            with safe_open(safetensors_path, framework="pt", device="cpu") as f:
+                for k in f.keys():
+                    all_keys.append(k)
+            sample_keys = all_keys[:10]
+            print(f"  Safetensors sample keys: {sample_keys[:5]}")
+
+            # Detect architecture from key patterns
+            has_xl_structure = any(
+                'encoder.layer.0.LayerNorm' in k and 'roberta' not in k and 'attention' not in k
+                for k in sample_keys
+            )
+            has_std_roberta = any(k.startswith('roberta.') for k in sample_keys)
+            print(f"  Architecture: xl_structure={has_xl_structure}, std_roberta={has_std_roberta}")
+
+            # Get dimensions from safetensors
+            with safe_open(safetensors_path, framework="pt", device="cpu") as f:
+                for k in all_keys:
+                    # Word embeddings: [vocab, hidden]
+                    if 'word_embeddings.weight' in k and k.count('.') <= 3:
+                        t = f.get_tensor(k)
+                        detected_hidden_size = t.shape[1]
+                        print(f"  Word embedding: {list(t.shape)}")
+                    # Count layers
+                    import re
+                    m = re.search(r'encoder\.layer\.(\d+)\.', k)
+                    if m:
+                        layer_num = int(m.group(1))
+                        if detected_num_layers is None or layer_num > detected_num_layers:
+                            detected_num_layers = layer_num
+            if detected_num_layers is not None:
+                detected_num_layers += 1  # layers are 0-indexed, +1 for embeddings
+
+        if detected_hidden_size:
+            print(f"  Detected hidden_size={detected_hidden_size}")
+        if detected_num_layers:
+            print(f"  Detected num_layers={detected_num_layers}")
+
         from transformers import AutoConfig
-        # Try XLMRobertaXLModel first (used by unbabel-comet XLMRXLEncoder)
-        # If that fails due to weight mismatch, fall back to AutoModel
-        try:
+        config = AutoConfig.from_pretrained(encoder_path, local_files_only=True, trust_remote_code=True)
+        config.output_hidden_states = True
+
+        # Override config with detected values if available
+        if detected_hidden_size and detected_hidden_size != config.hidden_size:
+            print(f"  Overriding config.hidden_size: {config.hidden_size} -> {detected_hidden_size}")
+            config.hidden_size = detected_hidden_size
+        if detected_num_layers and detected_num_layers != config.num_hidden_layers:
+            print(f"  Overriding config.num_hidden_layers: {config.num_hidden_layers} -> {detected_num_layers}")
+            config.num_hidden_layers = detected_num_layers
+
+        # Use the detected architecture
+        if has_xl_structure:
             from transformers import XLMRobertaXLModel
-            config = AutoConfig.from_pretrained(encoder_path, local_files_only=True, trust_remote_code=True)
-            config.output_hidden_states = True
             self.encoder = XLMRobertaXLModel.from_pretrained(
                 encoder_path, local_files_only=True, config=config
             )
-            self.encoder.encoder.output_hidden_states = True
-            print(f"  Loaded XLMRobertaXLModel (native)")
-        except Exception as e:
-            print(f"  XLMRobertaXLModel failed ({e}), trying AutoModel...")
-            config = AutoConfig.from_pretrained(encoder_path, local_files_only=True, trust_remote_code=True)
-            config.output_hidden_states = True
+            print(f"  Loaded XLMRobertaXLModel")
+        else:
+            # Standard XLMRoBERTa (auto-detected from key format)
             self.encoder = AutoModel.from_pretrained(
                 encoder_path, local_files_only=True, trust_remote_code=True,
                 add_pooling_layer=False, config=config
             )
+            print(f"  Loaded {type(self.encoder).__name__} via AutoModel")
+
         self.encoder.to(device)
         self.encoder.eval()
         print(f"  Encoder type: {type(self.encoder).__name__}")
@@ -139,6 +194,7 @@ class DirectComet:
         print(f"  Encoder hidden_size = {self.encoder.config.hidden_size}")
         # Update num_layers to match actual encoder
         self.num_layers = self.encoder.config.num_hidden_layers + 1  # +1 for embedding layer
+        self.hidden_size = self.encoder.config.hidden_size
 
         # Load checkpoint to get head and layerwise attention weights
         print(f"Loading checkpoint from {ckpt_path}...")
@@ -179,7 +235,7 @@ class DirectComet:
         activations = hparams.get("activations", "Tanh")
 
         self.head = CometHead(
-            in_dim=1024,
+            in_dim=self.hidden_size,
             hidden_sizes=hidden_sizes,
             activations=activations,
             dropout=dropout,
