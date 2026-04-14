@@ -1,8 +1,17 @@
 # Reproduction Milestones
 
-**Current: none**
+**Current: method_runs**
 
 ## Progress Log
 
-## Stop Justification
-- Completed at milestone `none`.
+### [2026-04-13 21:20] - method_runs
+- Full evaluation job queued (4dfa81c3-479) running DirectComet with corrected head (self.ff)
+- Head attribute was self.net in job 9f2d8ed0-23e (Spearman=0.358) — wrong key mapping
+- Fixed: self.ff matches checkpoint keys (estimator.ff.X → ff.X)
+- Also fixed: score aggregation changed from SUM to MEAN: (s1+s2+s3)/3
+- GPFS quota issue resolved, new job submitted successfully
+- DirectComet implementation verified via code review — bypasses comet library overhead
+
+### [2026-04-13 19:00] - none
+- Just started reproduction work
+- GPFS quota exceeded blocked job submissions for 96 minutes

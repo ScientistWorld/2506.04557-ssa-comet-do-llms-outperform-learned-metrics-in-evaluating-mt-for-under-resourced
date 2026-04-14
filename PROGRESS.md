@@ -13,6 +13,8 @@
 3. **`eval/data_loader.py`**: Load SSA-MTE from local JSONL files (lazy HF import)
 4. **`eval/comet_inference.py`**: COMET model inference with local encoder patch
 5. **`eval/baseline_metrics.py`**: BLEU and ChrF++ computation
+6. **`eval/direct_comet.py`**: Direct COMET inference bypassing unbabel-comet library (avoids GPFS bottleneck)
+7. **`eval/incremental_eval_direct.py`**: Incremental full evaluation on all 11 LPs
 
 ### Scripts
 - `scripts/download.sh`: Verifies/downloads SSA-MTE + SSA-COMET models
@@ -20,28 +22,28 @@
 - `scripts/method.sh`: Runs SSA-COMET evaluation
 - `scripts/baseline.sh`: Runs BLEU/ChrF++ baselines
 - `scripts/reproduce.sh`: Full end-to-end reproduction (merges baseline + COMET results)
-- `scripts/run.sh`: GPU job script (uses pre-installed packages from /home/user/.local)
+- `scripts/run.sh`: GPU job script — runs incremental_eval_direct.py
 
 ### Environment
-- `environment/container.def`: Ubuntu 22.04 base (Docker Hub has quota: HTTP 200) + cuda-libraries-12-1 from NVIDIA's developer.download.nvidia.com apt repo. PyTorch cu121.
+- `environment/container.def`: Ubuntu 22.04 base + cuda-libraries-12-1 from NVIDIA apt repo. PyTorch cu121.
 - `environment/setup.sh`: Verifies data/models are present
-- Packages pre-installed to `/home/user/.local` (GPFS, ~5.4GB) on login node — accessible on compute nodes via GPFS mount
+- Packages pre-installed to `/home/user/.local` (GPFS, ~5.4GB)
 
 ### Data & Models
-- SSA-MTE test data: 11 language pairs downloaded to `data/SSA-MTE/`
+- SSA-MTE test data: 11 language pairs in `data/SSA-MTE/`
 - SSA-COMET-MTL model: `checkpoints/ssa_comet_mtl/checkpoints/model.ckpt` (2.2GB)
 - AfroXLM-R encoder: `checkpoints/afro_xlmr/` (2.2GB safetensors + tokenizer)
 
 ## Results
 
-### Verified on login node (CPU):
-- **BLEU (eng-amh, 1166 samples)**: Spearman=0.352 — matches paper ✓
-- **ChrF++ (eng-amh, 1166 samples)**: Spearman=0.441 — matches paper ✓
-- **SSA-COMET (eng-amh, 100 samples)**: Spearman=0.675 — paper full set = 0.615 (100 samples has variance)
-- **Full end-to-end pipeline verified**: COMET model loads, predicts scores, correlates with human judgments
-- **GPU job submitted** (2026-04-11): full evaluation on all 11 LPs with SSA-COMET-MTL
-  - Expected: SSA-COMET-MTL Spearman ~0.639 (paper: 0.639)
-  - Expected: BLEU ~0.387 (paper: 0.387), ChrF++ ~0.498 (paper: 0.498)
+### GPU job history:
+| Job ID | Status | Spearman | Issue |
+|--------|--------|----------|-------|
+| 9f2d8ed0-23e | completed | 0.358 | BROKEN: CometHead used `self.net` but checkpoint has `estimator.ff.X` keys — head NOT loaded |
+| f89aaeeb-7c4 | completed | 0.358 | Same issue |
+| 8d91cc33-f73 | timeout | 0.04-0.10 | Near-zero scores from broken head |
+| e06f4fb2-bea | cancelled | — | GPFS quota exceeded blocked checkpoint load |
+| **4dfa81c3-479** | **queued** | **pending** | **FIXED: self.ff, (s1+s2+s3)/3** |
 
 ### Expected (from paper, full 11 LP test set):
 | Method | Avg Spearman |
@@ -51,22 +53,26 @@
 | AfriCOMET-MTL | 0.550 |
 | **SSA-COMET-MTL** | **0.639** |
 
+### Critical bug fixed:
+- **Head loading**: `CometHead` used `self.net` attribute but checkpoint keys are `estimator.ff.X`. Stripping `estimator.` gives `ff.X` which only matches `self.ff`, not `self.net`. This caused head to use random weights.
+- **Score aggregation**: Comet library uses MEAN of 3 scores in `predict_step`, not SUM. Fixed to `(s1+s2+s3)/3`.
+
 ## What Remains
 
-1. **GPU job** — waiting for full evaluation results on all 11 LPs
+1. **GPU job 4dfa81c3-479** — waiting for full evaluation results on all 11 LPs with corrected head
 2. **Validate** — validate.py --compare after results
-3. **Potential**: try QE model, additional baselines (COMET22, AfriCOMET variants)
+3. **Potential**: try QE model, additional baselines
 
 ## Issues
 
-1. **GPFS quota**: Previously had quota limits, now resolved (23TB free). Packages installed to /home/user/.local on GPFS.
+1. **GPFS quota exceeded**: GPFS heartbeat writes failed (quota exceeded) on job e06f4fb2-bea. Fixed by cancelling stuck job. New job submitted successfully.
 
-2. **Container build failure**: Docker Hub rate limit (TOOMANYREQUESTS) for nvidia/cuda images. Strategy: ubuntu:22.04 as base (has remaining Docker Hub quota) + cuda-libraries-12-1 from NVIDIA apt repo.
+2. **GPFS slow reads**: Loading 2.2GB checkpoint from GPFS takes 40-80 minutes due to filesystem load. DirectComet bypasses unbabel-comet's encoder loading (2.2GB encoder) by loading AfroXLMR directly.
 
-3. **HF Hub hangs on login node**: `datasets` library hangs when importing. Fixed by making data_loader.py use lazy imports — HF only imported in fallback when local files don't exist.
+3. **HF Hub hangs on login node**: Fixed by lazy imports in data_loader.py.
 
-4. **sacrebleu chrF params**: `sentence_chrf()` uses `char_order` and `word_order` parameters (not `ngram_order`). Fixed in baseline_metrics.py.
+4. **sacrebleu chrF params**: Fixed in baseline_metrics.py.
 
 ## Deviations from Paper
 
-1. **Pre-trained models used, not trained from scratch**: The paper trains SSA-COMET from scratch using AfroXLMR-76L. We use `McGill-NLP/ssa-comet-mtl` from HuggingFace. Appropriate since the paper openly releases these models, training from scratch needs significant GPU budget, and using pre-trained models validates the method's effectiveness on the actual benchmark.
+1. **Pre-trained models used, not trained from scratch**: The paper trains SSA-COMET from scratch using AfroXLMR-76L. We use `McGill-NLP/ssa-comet-mtl` from HuggingFace. Appropriate since the paper openly releases these models.
