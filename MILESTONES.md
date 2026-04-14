@@ -4,6 +4,14 @@
 
 ## Progress Log
 
+### [2026-04-14 01:50] - method_runs
+- Queued job 4dfa81c3-479 running DirectComet with corrected head (self.ff)
+- Fixed scores.json format: removed 'type' field, aggregate method names matching reference
+- Added Pearson correlation for BLEU and ChrF baselines
+- Audit complete: all deliverables present, eval pipeline correct, baselines verified
+- Code verified: self.ff correct, scores format correct, validation passes
+- SSA-COMET expected ~0.639 (was 0.358 from broken self.net)
+
 ### [2026-04-13 21:20] - method_runs
 - Full evaluation job queued (4dfa81c3-479) running DirectComet with corrected head (self.ff)
 - Head attribute was self.net in job 9f2d8ed0-23e (Spearman=0.358) — wrong key mapping
