@@ -38,8 +38,9 @@ def save_intermediate(data):
 def build_final_scores(all_results):
     """Build scores matching reference.json format exactly.
 
-    Uses aggregate method names (ssa_comet_mtl, bleu, chrf++) matching reference.
-    Per-LP details are only saved to intermediate file.
+    Uses aggregate method names matching reference.json's results keys:
+    ssa_comet_mtl, bleu, chrf++. NO type field (not in example format).
+    Per-LP details are saved to intermediate file only.
     """
     scores = {"experiments": {"ssa_mte_mte": {"results": {}}}}
 
@@ -52,22 +53,21 @@ def build_final_scores(all_results):
     avg_pear = float(np.mean(pear_list))
     avg_bleu = float(np.mean(bleu_list))
     avg_chrf = float(np.mean(chrf_list))
+    avg_bleu_pear = float(np.mean([all_results[lp]["bleu_pearson"] for lp in LPS]))
+    avg_chrf_pear = float(np.mean([all_results[lp]["chrf_pearson"] for lp in LPS]))
 
-    # Match reference.json method names exactly
+    # Match reference.json method names exactly (no 'type' field)
     scores["experiments"]["ssa_mte_mte"]["results"]["ssa_comet_mtl"] = {
-        "type": "proposed",
         "spearman_r": avg_spear,
         "pearson_r": avg_pear,
     }
     scores["experiments"]["ssa_mte_mte"]["results"]["bleu"] = {
-        "type": "baseline",
         "spearman_r": avg_bleu,
-        "pearson_r": float(np.mean([all_results[lp]["bleu_pearson"] for lp in LPS])),
+        "pearson_r": avg_bleu_pear,
     }
     scores["experiments"]["ssa_mte_mte"]["results"]["chrf++"] = {
-        "type": "baseline",
         "spearman_r": avg_chrf,
-        "pearson_r": float(np.mean([all_results[lp]["chrf_pearson"] for lp in LPS])),
+        "pearson_r": avg_chrf_pear,
     }
 
     return scores, avg_spear
