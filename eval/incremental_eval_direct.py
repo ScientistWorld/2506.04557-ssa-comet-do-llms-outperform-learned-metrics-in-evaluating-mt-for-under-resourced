@@ -36,22 +36,12 @@ def save_intermediate(data):
         json.dump(data, f, indent=2)
 
 def build_final_scores(all_results):
-    scores = {"experiments": {"ssa_mte_mte": {"results": {}}}}
+    """Build scores matching reference.json format exactly.
 
-    for lp, res in all_results.items():
-        scores["experiments"]["ssa_mte_mte"]["results"][f"ssa_comet_{lp}"] = {
-            "type": "proposed",
-            "spearman_r": res["spearman_r"],
-            "pearson_r": res["pearson_r"],
-        }
-        scores["experiments"]["ssa_mte_mte"]["results"][f"bleu_{lp}"] = {
-            "type": "baseline",
-            "spearman_r": res["bleu_spearman"],
-        }
-        scores["experiments"]["ssa_mte_mte"]["results"][f"chrf_{lp}"] = {
-            "type": "baseline",
-            "spearman_r": res["chrf_spearman"],
-        }
+    Uses aggregate method names (ssa_comet_mtl, bleu, chrf++) matching reference.
+    Per-LP details are only saved to intermediate file.
+    """
+    scores = {"experiments": {"ssa_mte_mte": {"results": {}}}}
 
     spear_list = [all_results[lp]["spearman_r"] for lp in LPS]
     pear_list = [all_results[lp]["pearson_r"] for lp in LPS]
@@ -63,18 +53,21 @@ def build_final_scores(all_results):
     avg_bleu = float(np.mean(bleu_list))
     avg_chrf = float(np.mean(chrf_list))
 
+    # Match reference.json method names exactly
     scores["experiments"]["ssa_mte_mte"]["results"]["ssa_comet_mtl"] = {
         "type": "proposed",
         "spearman_r": avg_spear,
         "pearson_r": avg_pear,
     }
-    scores["experiments"]["ssa_mte_mte"]["results"]["bleu_baseline"] = {
+    scores["experiments"]["ssa_mte_mte"]["results"]["bleu"] = {
         "type": "baseline",
         "spearman_r": avg_bleu,
+        "pearson_r": float(np.mean([all_results[lp]["bleu_pearson"] for lp in LPS])),
     }
-    scores["experiments"]["ssa_mte_mte"]["results"]["chrf_baseline"] = {
+    scores["experiments"]["ssa_mte_mte"]["results"]["chrf++"] = {
         "type": "baseline",
         "spearman_r": avg_chrf,
+        "pearson_r": float(np.mean([all_results[lp]["chrf_pearson"] for lp in LPS])),
     }
 
     return scores, avg_spear
@@ -111,7 +104,9 @@ def main():
         bleu_scores = np.array([compute_bleu(d['mt'], d['ref']) for d in test_data])
         chrf_scores = np.array([compute_chrf(d['mt'], d['ref']) for d in test_data])
         bleu_spear = spearmanr(bleu_scores, human_scores)[0]
+        bleu_pear = pearsonr(bleu_scores, human_scores)[0]
         chrf_spear = spearmanr(chrf_scores, human_scores)[0]
+        chrf_pear = pearsonr(chrf_scores, human_scores)[0]
         print(f"  BLEU:    Spearman={bleu_spear:.3f}")
         print(f"  ChrF++:  Spearman={chrf_spear:.3f}")
 
@@ -119,7 +114,9 @@ def main():
             "spearman_r": float(spear),
             "pearson_r": float(pear),
             "bleu_spearman": float(bleu_spear),
+            "bleu_pearson": float(bleu_pear),
             "chrf_spearman": float(chrf_spear),
+            "chrf_pearson": float(chrf_pear),
             "n_samples": n,
         }
 
