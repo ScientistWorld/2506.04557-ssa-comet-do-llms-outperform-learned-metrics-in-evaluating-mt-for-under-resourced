@@ -1,8 +1,8 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: pending
+action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Evaluation job 4dfa81c3-479 queued (Hive ID fd57f7ba). Fixed self.ff head and scores format. Expected Spearman ~0.639. Will wake when job completes."
+notes: "Job 4dfa81c3-479 queued (Hive fd57f7ba). Fixed self.ff head attribute, scores format. Expected Spearman ~0.639. Waiting for GPU."
