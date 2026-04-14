@@ -4,5 +4,5 @@
 action: pending
 gpus: 1
 test: false
-milestone: none
-notes: ""
+milestone: method_runs
+notes: "Evaluation job 4dfa81c3-479 queued (Hive ID fd57f7ba). Fixed self.ff head and scores format. Expected Spearman ~0.639. Will wake when job completes."
