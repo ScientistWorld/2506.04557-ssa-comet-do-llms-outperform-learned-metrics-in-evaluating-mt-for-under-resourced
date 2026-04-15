@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fix layerwise attention weight loading via load_state_dict (strip prefix), improve error handling, verbose logging. Resubmitting for fresh evaluation."
+notes: "Commit 295805e: Fix layer_norm crash (forward path was calling _layer_norm even when layer_norm=False), add error handling in encode_and_score, update scores.json with type fields. Resubmitting for fresh evaluation."
