@@ -4,13 +4,15 @@
 
 ## Progress Log
 
-### [2026-04-15 17:40] - method_runs (in progress)
-- Verified layer weights load correctly (25 non-zero weights, softmax sum = 1.0)
-- Bug fix: numpy f-string format error in verification code
-- Commits: e543ce4 (detach), 295805e (layer_norm), 6fcc21d (f-string)
-- Resubmitting after fixing trivial print statement bugs
+### [2026-04-15 17:55] - method_runs (in progress)
+- Root cause found: `_layer_norm` received `attention_mask` [batch, seq] but was
+  broadcasting tensor * mask without unsqueezing, causing dimension mismatch (1024 vs 34-190)
+- Fix: create `broadcast_mask = mask.unsqueeze(-1)` inside _layer_norm, matching comet library
+- Also fixed: KeyError crash in final summary when no LPs computed (added `if lp not in all_results` check)
+- Commits: ec605c3 (broadcast_mask), e543ce4 (detach), 295805e (layer_norm path), 6fcc21d (f-string)
+- Resubmitting - all 11 LPs should process successfully this time
 
-### [2026-04-15] - method_runs
+### [2026-04-15 17:40] - method_runs
 - Fixed DirectComet implementation:
   1. **LayerwiseAttention**: Switched to nn.ParameterList (matching checkpoint key structure: `scalar_parameters.0, .1, ...`)
   2. **Layer normalization**: Removed forced `layer_norm=False`. Now reads from checkpoint hparams (which is false per hparams.yaml). Also added proper batch-level layer norm implementation matching comet library's `_layer_norm`
