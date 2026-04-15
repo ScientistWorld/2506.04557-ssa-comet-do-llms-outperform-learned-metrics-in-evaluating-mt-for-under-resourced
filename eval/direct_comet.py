@@ -25,7 +25,12 @@ from transformers import AutoTokenizer, AutoModel
 
 # ─── Layerwise Attention ─────────────────────────────────────────────────────────
 class LayerwiseAttention(nn.Module):
-    """Mixes hidden states from all layers using learned sparsemax weights."""
+    """Mixes hidden states from all layers using learned sparsemax weights.
+
+    Matches the comet library's LayerwiseAttention exactly:
+    - Uses nn.ParameterList (matching checkpoint key structure: scalar_parameters.0, scalar_parameters.1, ...)
+    - Uses batch-level layer norm (flattening seq dim) matching comet's _layer_norm
+    """
 
     def __init__(self, num_layers: int, layer_norm: bool = False,
                  layer_weights: Optional[List[float]] = None,
@@ -43,35 +48,55 @@ class LayerwiseAttention(nn.Module):
         else:
             self.transform_fn = torch.softmax
 
-        # Use a single 1D parameter tensor for layer weights (not ParameterList)
+        # Use nn.ParameterList matching comet library and checkpoint key structure exactly
+        # Keys are: layerwise_attention.scalar_parameters.0, scalar_parameters.1, ...
         if layer_weights is None:
             layer_weights = [0.0] * num_layers
-        self.layer_weights = nn.Parameter(torch.tensor(layer_weights, dtype=torch.float32))
-        self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32))
+        self.scalar_parameters = nn.ParameterList([
+            nn.Parameter(torch.tensor([layer_weights[i]], dtype=torch.float32), requires_grad=True)
+            for i in range(num_layers)
+        ])
+        self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32), requires_grad=True)
+
+    def _layer_norm(self, tensor, broadcast_mask):
+        """Layer norm matching comet library's implementation.
+
+        Computes statistics over the FLATTENED (seq * hidden) dims per batch element.
+        This normalizes per-sentence, not per-position like standard layer norm.
+        """
+        tensor_masked = tensor * broadcast_mask
+        batch_size, seq_len, input_dim = tensor.size()
+        num_elements_not_masked = broadcast_mask.sum(1) * input_dim
+        mean = tensor_masked.view(batch_size, -1).sum(1) / num_elements_not_masked.clamp(min=1.0)
+        mean = mean.view(batch_size, 1, 1)
+        variance = (((tensor_masked - mean) * broadcast_mask) ** 2).view(batch_size, -1).sum(1)
+        variance = variance / num_elements_not_masked.clamp(min=1e-12)
+        normalized = (tensor - mean) / (variance.unsqueeze(-1) + 1e-12).sqrt()
+        return normalized
 
     def forward(self, tensors: List[torch.Tensor], mask: Optional[torch.Tensor] = None) -> torch.Tensor:
-        weights = self.layer_weights  # 1D tensor [num_layers]
-        normed_weights = self.transform_fn(weights, dim=0)  # [num_layers]
-        normed_weights = normed_weights.unsqueeze(-1)  # [num_layers, 1]
+        if len(tensors) != self.num_layers:
+            raise ValueError(f"Expected {self.num_layers} tensors, got {len(tensors)}")
+
+        # Concatenate scalar_parameters to match comet library (line 118 of layerwise_attention.py)
+        weights = torch.cat([p for p in self.scalar_parameters])
+        gamma = self.gamma
+
+        normed_weights = self.transform_fn(weights, dim=0)
+        normed_weights = torch.split(normed_weights, split_size_or_sections=1)
 
         if not self.layer_norm:
-            # Stack tensors and multiply
-            stacked = torch.stack(tensors, dim=0)  # [num_layers, batch, seq, hidden]
-            weighted = normed_weights.unsqueeze(1).unsqueeze(2) * stacked  # broadcast
-            return self.gamma * weighted.sum(0)  # [batch, seq, hidden]
-        else:
-            mask_f = mask.float().unsqueeze(-1)  # [batch, seq, 1]
-            stacked = torch.stack(tensors, dim=0)  # [num_layers, batch, seq, hidden]
             pieces = []
-            for i in range(len(tensors)):
-                w = normed_weights[i]  # scalar
-                tensor = tensors[i]  # [batch, seq, hidden]
-                masked = tensor * mask_f
-                mean = masked.sum(1) / mask_f.sum(1).clamp(min=1)
-                variance = (((masked - mean.unsqueeze(1)) ** 2) * mask_f).sum(1) / mask_f.sum(1).clamp(min=1e-12)
-                normalized = (tensor - mean.unsqueeze(1)) / (variance.unsqueeze(-1) + 1e-12).sqrt()
-                pieces.append(w * normalized)
-            return self.gamma * sum(pieces)
+            for weight, tensor in zip(normed_weights, tensors):
+                pieces.append(weight * tensor)
+            return gamma * sum(pieces)
+        else:
+            mask_float = mask.float()
+            broadcast_mask = mask_float.unsqueeze(-1)
+            pieces = []
+            for weight, tensor in zip(normed_weights, tensors):
+                pieces.append(weight * self._layer_norm(tensor, broadcast_mask))
+            return gamma * sum(pieces)
 
 
 # ─── COMET Head ────────────────────────────────────────────────────────────────
@@ -210,8 +235,6 @@ class DirectComet:
         # Build layerwise attention using self.num_layers (set above) and state_dict (set above)
         layer_transformation = hparams.get("layer_transformation", "sparsemax")
         layer_norm = hparams.get("layer_norm", False)
-        # Force False: verified from checkpoint hparams.yaml that layer_norm=false
-        layer_norm = False
 
         # Extract layer weights from checkpoint
         import re
@@ -420,8 +443,11 @@ class DirectComet:
                                 mt_content, seg_content
                             )
 
-                        # Truncate to model_max_length (matches comet: seq[:self.max_positions])
-                        max_len = min(self.tokenizer.model_max_length, 514)
+                        # Truncate to self.max_positions (512) - special_tokens (2 + n_inputs*2)
+                        # For 3 inputs (unified_input): 512 - 7 = 505 tokens max
+                        # For 2 inputs (no unified): 512 - 5 = 507 tokens max
+                        # Note: BERTEncoder.max_positions = max_position_embeddings - 2 = 514 - 2 = 512
+                        max_len = 505 if seg2_texts is not None else 507
                         if len(seq) > max_len:
                             seq = seq[:max_len]
 

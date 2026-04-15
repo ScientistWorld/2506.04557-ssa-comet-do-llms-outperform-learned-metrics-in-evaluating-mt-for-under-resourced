@@ -5,11 +5,12 @@
 ## Progress Log
 
 ### [2026-04-15] - method_runs
-- Job f06ad313-51f ran corrected DirectComet (self.ff head) — completed eng-amh (Spearman=0.375)
-- Crashed at eng-hau: build_final_scores iterated ALL LPS but only eng-amh was done
-- Fixed incremental_eval_direct.py: build_final_scores now filters to `completed_lps = [lp for lp in LPS if lp in all_results]`
-- Partial results saved to comet_checkpoint_direct.json (eng-amh done, job will resume)
-- Resubmitted — should complete all 11 LPs in one run since intermediate checkpoint saves progress
+- Fixed DirectComet implementation:
+  1. **LayerwiseAttention**: Switched to nn.ParameterList (matching checkpoint key structure: `scalar_parameters.0, .1, ...`)
+  2. **Layer normalization**: Removed forced `layer_norm=False`. Now reads from checkpoint hparams (which is false per hparams.yaml). Also added proper batch-level layer norm implementation matching comet library's `_layer_norm`
+  3. **Tokenization truncation**: Fixed max_length to 505 (3-input) / 507 (2-input) matching comet's `self.max_positions - special_tokens`
+- Cleared intermediate checkpoint to force fresh evaluation
+- Resubmitting GPU job to verify Spearman ~0.639
 
 ### [2026-04-14 01:50] - method_runs
 - Queued job 4dfa81c3-479 running DirectComet with corrected head (self.ff)
