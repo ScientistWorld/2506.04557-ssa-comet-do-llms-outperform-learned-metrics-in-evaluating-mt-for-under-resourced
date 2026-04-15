@@ -77,9 +77,19 @@ def build_final_scores(all_results):
     return scores, avg_spear
 
 def main():
+    # Detect GPU
+    import torch
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cuda":
+        gpu_name = torch.cuda.get_device_name(0)
+        gpu_mem = torch.cuda.get_device_properties(0).total_memory / 1024**3
+        print(f"GPU: {gpu_name} ({gpu_mem:.1f} GB)")
+    else:
+        print("WARNING: CUDA not available, using CPU")
+
     # Load model
     print("Loading SSA-COMET model (DirectComet)...")
-    model = DirectComet(ENCODER, CKPT, device="cuda" if __import__('torch').cuda.is_available() else "cpu")
+    model = DirectComet(ENCODER, CKPT, device=device)
     print("Model loaded.")
 
     # Load intermediate results
@@ -92,7 +102,11 @@ def main():
             continue
 
         print(f"\n=== {lp} ===")
-        test_data = load_ssa_mte_test(lp)
+        try:
+            test_data = load_ssa_mte_test(lp)
+        except Exception as e:
+            print(f"  ERROR loading data: {e}")
+            continue
         n = len(test_data)
         print(f"  {n} samples")
 

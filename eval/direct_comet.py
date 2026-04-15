@@ -245,12 +245,28 @@ class DirectComet:
                 if m:
                     layer_weights[int(m.group(1))] = v.item() if hasattr(v, 'item') else float(v)
 
+        # Create layerwise attention with fresh parameters, then load weights
         self.layer_attn = LayerwiseAttention(
             num_layers=self.num_layers,
             layer_norm=layer_norm,
-            layer_weights=layer_weights,
+            layer_weights=None,  # Start with zeros, load from checkpoint
             layer_transformation=layer_transformation,
         )
+
+        # Load scalar_parameters from checkpoint into ParameterList
+        # Checkpoint has "layerwise_attention.scalar_parameters.N", model uses "scalar_parameters.N"
+        attn_sd = {}
+        for k, v in state_dict.items():
+            if "layerwise_attention" in k:
+                # Strip "layerwise_attention." prefix so keys match the ParameterList structure
+                stripped = k.replace("layerwise_attention.", "")
+                attn_sd[stripped] = v
+        missing_la, unexpected_la = self.layer_attn.load_state_dict(attn_sd, strict=False)
+        if missing_la:
+            print(f"  Missing layer_attn keys: {missing_la[:5]}")
+        if unexpected_la:
+            print(f"  Unexpected layer_attn keys: {unexpected_la[:5]}")
+        print(f"  Layerwise attention weights loaded from checkpoint")
 
         # Build head
         hidden_sizes = hparams.get("hidden_sizes", [3072, 1024])
