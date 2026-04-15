@@ -299,7 +299,8 @@ class DirectComet:
         actual_weights = torch.cat([p.detach().cpu() for p in self.layer_attn.scalar_parameters]).numpy()
         print(f"  Layer weights (25 layers): {actual_weights[:5]}...{actual_weights[-3:]}")
         print(f"  Layer weights non-zero: {np.count_nonzero(actual_weights)}")
-        print(f"  Layer weights sum (softmax): {np.exp(actual_weights) / np.exp(actual_weights).sum():.4f}")
+        softmax_sum = float(np.exp(actual_weights).sum())
+        print(f"  Layer weights softmax sum: {softmax_sum:.4f}")
 
         print(f"  Head params: hidden_sizes={hidden_sizes}, dropout={dropout}")
         print(f"  Layer weights: {layer_weights[:5] if layer_weights else 'from checkpoint'}...")
