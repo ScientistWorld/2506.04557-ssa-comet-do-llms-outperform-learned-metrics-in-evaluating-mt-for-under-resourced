@@ -215,6 +215,9 @@ class DirectComet:
         print(f"  Encoder type: {type(self.encoder).__name__}")
         print(f"  Encoder num_hidden_layers = {self.encoder.config.num_hidden_layers}")
         print(f"  Encoder hidden_size = {self.encoder.config.hidden_size}")
+        # max_positions matches comet's BERTEncoder: config.max_position_embeddings - 2
+        self.max_positions = self.encoder.config.max_position_embeddings - 2
+        print(f"  Encoder max_positions = {self.max_positions}")
 
         # Load checkpoint to get head and layerwise attention weights
         print(f"Loading checkpoint from {ckpt_path}...")
@@ -411,16 +414,18 @@ class DirectComet:
                     For 2 inputs: [CLS] + mt + [SEP,SEP] + seg + [SEP]
                     For 3 inputs: [CLS] + mt + [SEP,SEP] + src + [SEP,SEP] + ref + [SEP]
                     """
-                    # Tokenize each segment (keep special tokens)
+                    # Tokenize each segment, matching comet's prepare_sample:
+                    # max_length = max_positions - 2 = 512 - 2 = 510 (encoder's effective limit)
+                    seg_max_len = self.max_positions - 2  # = 510
                     mt_enc = self.tokenizer(mt_texts, padding=True, truncation=True,
-                                           max_length=self.tokenizer.model_max_length,
+                                           max_length=seg_max_len,
                                            return_tensors="pt")
                     seg_enc = self.tokenizer(seg_texts, padding=True, truncation=True,
-                                             max_length=self.tokenizer.model_max_length,
+                                             max_length=seg_max_len,
                                              return_tensors="pt")
                     if seg2_texts is not None:
                         seg2_enc = self.tokenizer(seg2_texts, padding=True, truncation=True,
-                                                  max_length=self.tokenizer.model_max_length,
+                                                  max_length=seg_max_len,
                                                   return_tensors="pt")
                     else:
                         seg2_enc = None
@@ -465,13 +470,11 @@ class DirectComet:
                                 mt_content, seg_content
                             )
 
-                        # Truncate to self.max_positions (512) - special_tokens (2 + n_inputs*2)
-                        # For 3 inputs (unified_input): 512 - 7 = 505 tokens max
-                        # For 2 inputs (no unified): 512 - 5 = 507 tokens max
-                        # Note: BERTEncoder.max_positions = max_position_embeddings - 2 = 514 - 2 = 512
-                        max_len = 505 if seg2_texts is not None else 507
-                        if len(seq) > max_len:
-                            seq = seq[:max_len]
+                        # Truncate to self.max_positions (512), matching comet's concat_sequences.
+                        # The comet library truncates after concatenation: new_sequence[:self.max_positions]
+                        # This preserves more content than pre-truncating at 505/507.
+                        if len(seq) > self.max_positions:
+                            seq = seq[:self.max_positions]
 
                         all_ids.append(seq)
 

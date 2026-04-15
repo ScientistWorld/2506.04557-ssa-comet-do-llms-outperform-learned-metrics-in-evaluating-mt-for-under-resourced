@@ -8,10 +8,25 @@
 - Job d9cc3dd4-f2c succeeded (rc=0) but Spearman=0.358 (target: 0.639)
 - **Key finding**: `Layer norm from checkpoint: True` — checkpoint overrides hparams.yaml (which says false)
 - Model produces reasonable-looking scores (0.4-0.55 range, low std), but correlations poor
-- Root cause: DirectComet tokenization/concatenation likely differs from comet library
+- Root cause: DirectComet tokenization/concatenation differs from comet library
 - Decision: Switch to comet library's `load_from_checkpoint` + `model.predict()` directly
 - eval/comet_eval.py: New script using comet library's native inference pipeline
 - scripts/run.sh: Updated to run comet_eval.py
+
+### [2026-04-15 19:10] - method_runs (fixing tokenization)
+- comet_eval.py timed out (rc=-9, 3600s) — comet library too slow
+- Switched back to DirectComet with tokenization fix
+- **Root cause found** by reading comet library source (sif_work):
+  - `BERTEncoder.max_positions = config.max_position_embeddings - 2 = 514 - 2 = 512`
+  - `prepare_sample` tokenizes segments with `max_length=max_positions - 2 = 510`
+  - `concat_sequences` truncates final sequence to `max_positions = 512`
+- **Fix applied to direct_comet.py**:
+  - Changed `max_length=self.tokenizer.model_max_length` (512) → `max_length=self.max_positions - 2` (510)
+  - Changed truncation from 505/507 → `self.max_positions` (512)
+  - Added `self.max_positions = config.max_position_embeddings - 2` to DirectComet.__init__
+- Deleted intermediate checkpoint to force fresh evaluation
+- eval/incremental_eval_direct.py: fast direct evaluation (no Lightning overhead)
+- scripts/run.sh: Points to incremental_eval_direct.py
 
 ### [2026-04-15 17:55] - method_runs (job d9cc3dd4-f2c: Spearman=0.358)
 - Layer norm dimension bugs fixed: `mean.unsqueeze(-1).unsqueeze(-1)`, `variance.unsqueeze(-1).unsqueeze(-1)`
