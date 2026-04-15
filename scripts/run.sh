@@ -1,5 +1,5 @@
 #!/bin/bash
-# Full evaluation: DirectComet with corrected head (self.ff) on all 11 LPs
+# Full evaluation: Using unbabel-comet library's native predict() method
 set -e
 cd /home/user
 
@@ -13,7 +13,7 @@ echo "CKPT size: $(ls -lh /home/user/checkpoints/ssa_comet_mtl/checkpoints/model
 echo "Encoder size: $(ls -lh /home/user/checkpoints/afro_xlmr/model.safetensors 2>/dev/null | awk '{print $5}')"
 echo ""
 
-echo "=== Full SSA-COMET Evaluation ==="
+echo "=== Full SSA-COMET Evaluation (comet library) ==="
 # Run with explicit error handling
-python3 /home/user/eval/incremental_eval_direct.py 2>&1
+python3 /home/user/eval/comet_eval.py 2>&1
 echo "Exit code: $?"
