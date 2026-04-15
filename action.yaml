@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Job f06ad313-51f crashed after eng-amh (KeyError). Fixed: build_final_scores only iterates completed LPs. Intermediate checkpoint has partial results. Resubmitting."
+notes: "Fixed DirectComet: ParameterList layer weights, correct layer_norm from hparams, proper truncation. Clear checkpoint. Full fresh eval to verify Spearman ~0.639."
