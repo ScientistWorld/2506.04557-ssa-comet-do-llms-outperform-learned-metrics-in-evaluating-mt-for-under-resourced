@@ -120,9 +120,26 @@ def main():
     print(f"  Encoder hidden size: {model.hidden_size}")
     print(f"  Encoder num layers: {model.num_layers}")
     print(f"  max_positions: {model.max_positions}")
-    # Also print head weight stats
-    head_first_linear = list(model.head.ff.children())[0]
-    print(f"  Head first layer weight: mean={head_first_linear.weight.mean():.4f}, std={head_first_linear.weight.std():.4f}")
+    # Check ALL head layer weights
+    children = list(model.head.ff.children())
+    for idx, child in enumerate(children):
+        if hasattr(child, 'weight'):
+            w = child.weight.detach().cpu()
+            print(f"  Head layer {idx} ({type(child).__name__}): weight shape={list(w.shape)}, mean={w.mean():.6f}, std={w.std():.6f}")
+    # Verify encoder embedding is non-zero by checking word embeddings
+    word_emb = model.encoder.embeddings.word_embedding.weight.detach().cpu()
+    print(f"  Encoder word embedding: shape={list(word_emb.shape)}, mean={word_emb.mean():.4f}, std={word_emb.std():.4f}")
+    # Run encoder on dummy input to verify hidden states vary
+    dummy_ids = torch.randint(0, 250000, (4, 20), device=device)
+    dummy_mask = torch.ones(4, 20, device=device)
+    with torch.no_grad():
+        out = model.encoder(input_ids=dummy_ids, attention_mask=dummy_mask, output_hidden_states=True)
+        layers = out.hidden_states
+        print(f"  Encoder output layers: {len(layers)}, layer0 shape={layers[0].shape}, last_layer shape={layers[-1].shape}")
+        print(f"  Layer 0: mean={layers[0].mean():.4f}, std={layers[0].std():.4f}")
+        print(f"  Layer 24: mean={layers[-1].mean():.4f}, std={layers[-1].std():.4f}")
+        cls_emb = layers[-1][:, 0, :]
+        print(f"  CLS emb (batch): mean={cls_emb.mean():.4f}, std={cls_emb.std():.4f}, per-sample std={cls_emb.std(axis=1).mean():.4f}")
     print("=" * 30 + "\n")
 
     # Load intermediate results
