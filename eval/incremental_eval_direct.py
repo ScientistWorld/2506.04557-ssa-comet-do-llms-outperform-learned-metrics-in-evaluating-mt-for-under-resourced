@@ -105,21 +105,24 @@ def main():
     print(f"  Softmax sum:       {sw.sum():.6f} (should be 1.0)")
     print(f"  Entmax weights:    ", end="")
     from eval.direct_comet import sparsemax
-    ew = sparsemax(layer_w, dim=0)
+    ew = sparsemax(layer_w)
     print(f"{ew[:5].tolist()}")
     print(f"  Entmax sum:        {ew.sum():.6f} (should be 1.0)")
-    # Test head with random embedding
-    test_emb = torch.randn(1, 1024, device=device)
+    # Test head with multiple random embeddings to get variance
+    test_emb = torch.randn(100, 1024, device=device)
     test_out = model.head(test_emb)
-    print(f"  Head output on rand input: mean={test_out.mean():.4f}, std={test_out.std():.4f}")
+    print(f"  Head output on 100 rand inputs: mean={test_out.mean():.4f}, std={test_out.std():.4f}, min={test_out.min():.4f}, max={test_out.max():.4f}")
     # Test layerwise attention on random layers
-    test_layers = [torch.randn(2, 10, 1024, device=device) for _ in range(25)]
-    test_mask = torch.ones(2, 10, device=device)
+    test_layers = [torch.randn(16, 50, 1024, device=device) for _ in range(25)]
+    test_mask = torch.ones(16, 50, device=device)
     test_attn_out = model.layer_attn(test_layers, test_mask)
-    print(f"  LayerAttn output: mean={test_attn_out.mean():.4f}, std={test_attn_out.std():.4f}, shape={test_attn_out.shape}")
+    print(f"  LayerAttn output: mean={test_attn_out.mean():.4f}, std={test_attn_out.std():.4f}")
     print(f"  Encoder hidden size: {model.hidden_size}")
     print(f"  Encoder num layers: {model.num_layers}")
     print(f"  max_positions: {model.max_positions}")
+    # Also print head weight stats
+    head_first_linear = list(model.head.ff.children())[0]
+    print(f"  Head first layer weight: mean={head_first_linear.weight.mean():.4f}, std={head_first_linear.weight.std():.4f}")
     print("=" * 30 + "\n")
 
     # Load intermediate results

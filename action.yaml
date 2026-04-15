@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "DirectComet tokenization fix failed: still 0.358 Spearman. Added custom sparsemax to replace entmax. Scores range 0.35-0.55 with very low std — model is producing near-constant outputs. Root cause: layer weights may be incorrectly loaded, or head weights wrong. Debug: layer weights softmax sum=24.6 (should be 1.0), and each LP shows 5 debug samples with tiny variance (std ~0.02-0.05). Next: verify softmax normalization and layer weight loading."
+notes: "DirectComet still 0.358 Spearman after tokenization fix. Custom sparsemax was broken (sum=22 instead of 1.0). Now replaced with correct entmax library implementation. Diagnostic output will confirm sparsemax sum=1.0, and head output std non-NaN on 100 rand inputs. Also checking: raw head weights might be near zero causing near-constant output."

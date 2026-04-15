@@ -24,37 +24,43 @@ import torch.nn as nn
 from transformers import AutoTokenizer, AutoModel
 
 # ─── Custom Sparsemax (replaces entmax when not available) ─────────────────────
-def sparsemax(logits: torch.Tensor, dim: int = -1) -> torch.Tensor:
-    """Sparsemax activation (Martins & Astudillo, 2016).
+# Correct implementation from entmax library (Peters & Niculae, 2019)
+def _make_ix_like(X, dim):
+    d = X.size(dim)
+    rho = torch.arange(1, d + 1, device=X.device, dtype=X.dtype)
+    view = [1] * X.dim()
+    view[0] = -1
+    return rho.view(view).transpose(0, dim)
 
-    Projects onto the simplex (sum=1) while inducing sparsity — negative
-    inputs get exactly 0 weight. Matches the comet library's entmax import.
 
-    Args:
-        logits: Raw scalar parameters from LayerwiseAttention
-        dim: Dimension to normalize over
+def _sparsemax_threshold_and_support(X, dim=-1, k=None):
+    """Core sparsemax: optimal threshold and support size."""
+    if k is None or k >= X.shape[dim]:
+        topk, _ = torch.sort(X, dim=dim, descending=True)
+    else:
+        topk, _ = torch.topk(X, k=k, dim=dim)
+
+    topk_cumsum = topk.cumsum(dim) - 1
+    rhos = _make_ix_like(topk, dim)
+    support = rhos * topk > topk_cumsum
+    support_size = support.sum(dim=dim).unsqueeze(dim)
+    tau = topk_cumsum.gather(dim, support_size - 1)
+    tau /= support_size.to(X.dtype)
+    return tau, support_size
+
+
+def sparsemax(X, dim=-1, k=None):
+    """Sparsemax: normalizing sparse transform (Martins & Astudillo, 2016).
+
+    Projects onto the simplex (sum=1) with sparsity. Matches entmax library exactly.
     """
-    # Sort descending for projection
-    sorted_logits, indices = torch.sort(logits, dim=dim, descending=True)
-    # Compute cumulative sums to find the threshold
-    cumsum = torch.cumsum(sorted_logits, dim=dim)
-    # k = max index where (z_j - theta) >= (1 / k)
-    # We need (sorted_logits - theta) * k >= 1, so find first violating index
-    k_range = torch.arange(1, logits.shape[dim] + 1, device=logits.device, dtype=logits.dtype)
-    # Compute thresholds: sorted_logits - cumsum/k
-    thresholds = sorted_logits - cumsum / k_range
-    # Find first k where threshold >= 1/k
-    is_viable = (thresholds >= (1.0 / k_range)).float()
-    # Last viable position + 1 = k
-    k = is_viable.sum(dim=dim, keepdim=True).clamp(min=1)
-    # theta = (cumsum[k-1] - 1) / k
-    gather_indices = (k - 1).clamp(min=0).long()
-    if dim == -1:
-        gather_indices = gather_indices.expand_as(indices)
-    cumsum_k = cumsum.gather(dim, gather_indices)
-    theta = (cumsum_k - 1) / k.clamp(min=1)
-    # tau(x) = max(0, x - theta)
-    return torch.clamp(logits - theta, min=0)
+    max_val, _ = X.max(dim=dim, keepdim=True)
+    X_stable = X - max_val
+    tau, _ = _sparsemax_threshold_and_support(X_stable, dim=dim, k=k)
+    output = torch.clamp(X_stable - tau, min=0)
+    return output
+
+
 class LayerwiseAttention(nn.Module):
     """Mixes hidden states from all layers using learned sparsemax weights.
 
