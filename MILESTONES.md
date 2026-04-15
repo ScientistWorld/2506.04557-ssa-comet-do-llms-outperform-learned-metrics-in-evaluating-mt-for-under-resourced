@@ -4,6 +4,12 @@
 
 ## Progress Log
 
+### [2026-04-15 17:40] - method_runs (in progress)
+- Verified layer weights load correctly (25 non-zero weights, softmax sum = 1.0)
+- Bug fix: numpy f-string format error in verification code
+- Commits: e543ce4 (detach), 295805e (layer_norm), 6fcc21d (f-string)
+- Resubmitting after fixing trivial print statement bugs
+
 ### [2026-04-15] - method_runs
 - Fixed DirectComet implementation:
   1. **LayerwiseAttention**: Switched to nn.ParameterList (matching checkpoint key structure: `scalar_parameters.0, .1, ...`)
