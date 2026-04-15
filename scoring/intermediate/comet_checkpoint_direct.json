@@ -1,0 +1,13 @@
+{
+  "per_lp": {
+    "eng-amh": {
+      "spearman_r": 0.37499292518639304,
+      "pearson_r": 0.3927388673523249,
+      "bleu_spearman": 0.3522301828325724,
+      "bleu_pearson": 0.31025837951936913,
+      "chrf_spearman": 0.4414784747090765,
+      "chrf_pearson": 0.4463747711971456,
+      "n_samples": 1166
+    }
+  }
+}
