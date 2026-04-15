@@ -44,17 +44,21 @@ def build_final_scores(all_results):
     """
     scores = {"experiments": {"ssa_mte_mte": {"results": {}}}}
 
-    spear_list = [all_results[lp]["spearman_r"] for lp in LPS]
-    pear_list = [all_results[lp]["pearson_r"] for lp in LPS]
-    bleu_list = [all_results[lp]["bleu_spearman"] for lp in LPS]
-    chrf_list = [all_results[lp]["chrf_spearman"] for lp in LPS]
+    completed_lps = [lp for lp in LPS if lp in all_results]
+    if not completed_lps:
+        return {"experiments": {"ssa_mte_mte": {"results": {}}}}, 0.0
+
+    spear_list = [all_results[lp]["spearman_r"] for lp in completed_lps]
+    pear_list = [all_results[lp]["pearson_r"] for lp in completed_lps]
+    bleu_list = [all_results[lp]["bleu_spearman"] for lp in completed_lps]
+    chrf_list = [all_results[lp]["chrf_spearman"] for lp in completed_lps]
 
     avg_spear = float(np.mean(spear_list))
     avg_pear = float(np.mean(pear_list))
     avg_bleu = float(np.mean(bleu_list))
     avg_chrf = float(np.mean(chrf_list))
-    avg_bleu_pear = float(np.mean([all_results[lp]["bleu_pearson"] for lp in LPS]))
-    avg_chrf_pear = float(np.mean([all_results[lp]["chrf_pearson"] for lp in LPS]))
+    avg_bleu_pear = float(np.mean([all_results[lp]["bleu_pearson"] for lp in completed_lps]))
+    avg_chrf_pear = float(np.mean([all_results[lp]["chrf_pearson"] for lp in completed_lps]))
 
     # Match reference.json method names exactly (no 'type' field)
     scores["experiments"]["ssa_mte_mte"]["results"]["ssa_comet_mtl"] = {

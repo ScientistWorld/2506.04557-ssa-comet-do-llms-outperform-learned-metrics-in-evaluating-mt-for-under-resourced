@@ -43,7 +43,8 @@
 | f89aaeeb-7c4 | completed | 0.358 | Same issue |
 | 8d91cc33-f73 | timeout | 0.04-0.10 | Near-zero scores from broken head |
 | e06f4fb2-bea | cancelled | — | GPFS quota exceeded blocked checkpoint load |
-| **4dfa81c3-479** | **queued** | **pending** | **FIXED: self.ff, (s1+s2+s3)/3** |
+| f06ad313-51f | completed | crashed@eng-hau | self.ff head OK, crashed on partial-results KeyError |
+| **next job** | **queued** | **pending** | **Fixed partial-results crash, resuming from checkpoint** |
 
 ### Expected (from paper, full 11 LP test set):
 | Method | Avg Spearman |
@@ -59,7 +60,7 @@
 
 ## What Remains
 
-1. **GPU job 4dfa81c3-479** — waiting for full evaluation results on all 11 LPs with corrected head
+1. **Next GPU job** — resuming evaluation from checkpoint (eng-amh done), should complete all 11 LPs
 2. **Validate** — validate.py --compare after results
 3. **Potential**: try QE model, additional baselines
 
