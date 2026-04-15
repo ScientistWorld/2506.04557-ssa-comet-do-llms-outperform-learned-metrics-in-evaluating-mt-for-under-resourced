@@ -12,7 +12,14 @@
 - Commits: ec605c3 (broadcast_mask), e543ce4 (detach), 295805e (layer_norm path), 6fcc21d (f-string)
 - Resubmitting - all 11 LPs should process successfully this time
 
-### [2026-04-15 17:40] - method_runs
+### [2026-04-15 17:55] - method_runs (crashes: job 34f5edab-a52)
+- Job exited 0 but ALL LPs failed with `_layer_norm` dimension mismatch
+- Root cause: `variance` shape was [B] but needed [B,1,1] for broadcasting in division
+- Also: `mean` after dividing by element count loses [B,1,1] shape - needs unsqueeze twice
+- Fix (fa3b3bb): `mean.unsqueeze(-1).unsqueeze(-1)` and `variance.unsqueeze(-1).unsqueeze(-1)`
+- Added debug print for `layer_norm` value from checkpoint hparams
+- hparams.yaml confirms `layer_norm: false` — if this is true, _layer_norm shouldn't run
+- Next job will reveal whether layer_norm is actually False or True in the checkpoint
 - Fixed DirectComet implementation:
   1. **LayerwiseAttention**: Switched to nn.ParameterList (matching checkpoint key structure: `scalar_parameters.0, .1, ...`)
   2. **Layer normalization**: Removed forced `layer_norm=False`. Now reads from checkpoint hparams (which is false per hparams.yaml). Also added proper batch-level layer norm implementation matching comet library's `_layer_norm`
