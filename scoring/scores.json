@@ -3,14 +3,17 @@
     "ssa_mte_mte": {
       "results": {
         "ssa_comet_mtl": {
-          "spearman_r": 0.3590734651622143,
-          "pearson_r": 0.4106272097642359
+          "type": "proposed",
+          "spearman_r": 0.358133065437146,
+          "pearson_r": 0.4087688792537394
         },
         "bleu": {
+          "type": "baseline",
           "spearman_r": 0.38860541463984427,
           "pearson_r": 0.33590271976584896
         },
         "chrf++": {
+          "type": "baseline",
           "spearman_r": 0.5010389238746483,
           "pearson_r": 0.5211548265442181
         }

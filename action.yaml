@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fix _layer_norm broadcast_mask mismatch (ec605c3). Root cause: passing attention_mask [batch, seq] directly instead of broadcast_mask [batch, seq, 1]. Also fixed KeyError crash in final summary. Model loads, layer weights correct, inference should now work."
+notes: "Fix _layer_norm dimension mismatch (fa3b3bb + 1c4dd0f). variance.unsqueeze(-1) twice to get [B,1,1]. Also added layer_norm debug print. Verify hparams.layer_norm vs checkpoint reality."
