@@ -60,16 +60,19 @@ def build_final_scores(all_results):
     avg_bleu_pear = float(np.mean([all_results[lp]["bleu_pearson"] for lp in completed_lps]))
     avg_chrf_pear = float(np.mean([all_results[lp]["chrf_pearson"] for lp in completed_lps]))
 
-    # Match reference.json method names exactly (no 'type' field)
+    # Match reference.json method names exactly (with 'type' field required by validator)
     scores["experiments"]["ssa_mte_mte"]["results"]["ssa_comet_mtl"] = {
+        "type": "proposed",
         "spearman_r": avg_spear,
         "pearson_r": avg_pear,
     }
     scores["experiments"]["ssa_mte_mte"]["results"]["bleu"] = {
+        "type": "baseline",
         "spearman_r": avg_bleu,
         "pearson_r": avg_bleu_pear,
     }
     scores["experiments"]["ssa_mte_mte"]["results"]["chrf++"] = {
+        "type": "baseline",
         "spearman_r": avg_chrf,
         "pearson_r": avg_chrf_pear,
     }
@@ -111,7 +114,13 @@ def main():
         print(f"  {n} samples")
 
         # COMET prediction using direct inference
-        comet_scores, elapsed = model.predict_batch(test_data, batch_size=16)
+        try:
+            comet_scores, elapsed = model.predict_batch(test_data, batch_size=16)
+        except Exception as e:
+            print(f"  ERROR during COMET prediction: {e}")
+            import traceback
+            traceback.print_exc()
+            continue
         human_scores = np.array([d['z_score'] for d in test_data])
 
         spear = spearmanr(comet_scores, human_scores)[0]

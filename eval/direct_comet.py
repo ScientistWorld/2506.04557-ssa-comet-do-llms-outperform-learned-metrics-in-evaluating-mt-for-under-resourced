@@ -58,18 +58,19 @@ class LayerwiseAttention(nn.Module):
         ])
         self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32), requires_grad=True)
 
-    def _layer_norm(self, tensor, broadcast_mask):
+    def _layer_norm(self, tensor, mask):
         """Layer norm matching comet library's implementation.
 
         Computes statistics over the FLATTENED (seq * hidden) dims per batch element.
         This normalizes per-sentence, not per-position like standard layer norm.
         """
-        tensor_masked = tensor * broadcast_mask
-        batch_size, seq_len, input_dim = tensor.size()
-        num_elements_not_masked = broadcast_mask.sum(1) * input_dim
-        mean = tensor_masked.view(batch_size, -1).sum(1) / num_elements_not_masked.clamp(min=1.0)
-        mean = mean.view(batch_size, 1, 1)
-        variance = (((tensor_masked - mean) * broadcast_mask) ** 2).view(batch_size, -1).sum(1)
+        tensor_masked = tensor * mask
+        batch_size, _, input_dim = tensor.size()
+        mask_float = mask.float()
+        num_elements_not_masked = mask_float.sum(1) * input_dim
+        mean = tensor_masked.view(batch_size, -1).sum(1)
+        mean = (mean / num_elements_not_masked.clamp(min=1.0)).view(batch_size, 1, 1)
+        variance = (((tensor_masked - mean) * mask) ** 2).view(batch_size, -1).sum(1)
         variance = variance / num_elements_not_masked.clamp(min=1e-12)
         normalized = (tensor - mean) / (variance.unsqueeze(-1) + 1e-12).sqrt()
         return normalized
@@ -85,18 +86,13 @@ class LayerwiseAttention(nn.Module):
         normed_weights = self.transform_fn(weights, dim=0)
         normed_weights = torch.split(normed_weights, split_size_or_sections=1)
 
-        if not self.layer_norm:
-            pieces = []
-            for weight, tensor in zip(normed_weights, tensors):
+        pieces = []
+        for weight, tensor in zip(normed_weights, tensors):
+            if self.layer_norm:
+                pieces.append(weight * self._layer_norm(tensor, mask))
+            else:
                 pieces.append(weight * tensor)
-            return gamma * sum(pieces)
-        else:
-            mask_float = mask.float()
-            broadcast_mask = mask_float.unsqueeze(-1)
-            pieces = []
-            for weight, tensor in zip(normed_weights, tensors):
-                pieces.append(weight * self._layer_norm(tensor, broadcast_mask))
-            return gamma * sum(pieces)
+        return gamma * sum(pieces)
 
 
 # ─── COMET Head ────────────────────────────────────────────────────────────────
@@ -299,6 +295,12 @@ class DirectComet:
         self.layer_attn.to(device)
         self.layer_attn.eval()
 
+        # Verify layer weights loaded correctly
+        actual_weights = torch.cat([p.cpu() for p in self.layer_attn.scalar_parameters]).numpy()
+        print(f"  Layer weights (25 layers): {actual_weights[:5]}...{actual_weights[-3:]}")
+        print(f"  Layer weights non-zero: {np.count_nonzero(actual_weights)}")
+        print(f"  Layer weights sum (softmax): {np.exp(actual_weights) / np.exp(actual_weights).sum():.4f}")
+
         print(f"  Head params: hidden_sizes={hidden_sizes}, dropout={dropout}")
         print(f"  Layer weights: {layer_weights[:5] if layer_weights else 'from checkpoint'}...")
         print("Model loaded successfully")
@@ -489,15 +491,25 @@ class DirectComet:
                 enc_full = build_concat_inputs_batch(mt_texts, src_texts, ref_texts)
 
                 def encode_and_score(enc_input):
-                    outputs = self.encoder(**enc_input, output_hidden_states=True)
+                    try:
+                        outputs = self.encoder(**enc_input, output_hidden_states=True)
+                    except Exception as e:
+                        raise RuntimeError(f"Encoder forward failed: {e}") from e
                     if hasattr(outputs, 'intermediate_hidden_states') and outputs.intermediate_hidden_states is not None:
                         layers = outputs.intermediate_hidden_states
                     elif hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
                         layers = outputs.hidden_states
                     else:
                         layers = [outputs.last_hidden_state]
-                    emb = self.layer_attn(list(layers), enc_input["attention_mask"])
-                    return self.head(emb[:, 0, :]).squeeze(-1)
+                    try:
+                        emb = self.layer_attn(list(layers), enc_input["attention_mask"])
+                    except Exception as e:
+                        raise RuntimeError(f"Layer attention failed: {e}") from e
+                    try:
+                        result = self.head(emb[:, 0, :]).squeeze(-1)
+                    except Exception as e:
+                        raise RuntimeError(f"Head forward failed: {e}") from e
+                    return result
 
                 # Score each input and mean (matching comet library: loss = sum, but predict = mean of 3 scores)
                 s1 = encode_and_score(enc_mt_src)
