@@ -171,6 +171,9 @@ def main():
     print("\nPer-LP comparison:")
     ref_spears = {"eng-amh":0.615,"eng-hau":0.502,"eng-kik":0.764,"eng-kin":0.584,"eng-luo":0.773,"eng-twi":0.687,"eng-yor":0.604,"fra-ewe":0.618,"fra-wol":0.724,"por-vmw":0.454,"por-nya":0.704}
     for lp in LPS:
+        if lp not in all_results:
+            print(f"  {lp}: NOT COMPUTED")
+            continue
         actual = all_results[lp]["spearman_r"]
         ref = ref_spears[lp]
         diff = actual - ref
