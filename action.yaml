@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fix numpy f-string format in layer weight verification (6fcc21d). Model loads correctly (25 non-zero weights confirmed). Previous fixes: detach() (e543ce4), layer_norm path (295805e). Resubmitting."
+notes: "Fix _layer_norm broadcast_mask mismatch (ec605c3). Root cause: passing attention_mask [batch, seq] directly instead of broadcast_mask [batch, seq, 1]. Also fixed KeyError crash in final summary. Model loads, layer weights correct, inference should now work."
