@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed DirectComet: ParameterList layer weights, correct layer_norm from hparams, proper truncation. Clear checkpoint. Full fresh eval to verify Spearman ~0.639."
+notes: "Fix layerwise attention weight loading via load_state_dict (strip prefix), improve error handling, verbose logging. Resubmitting for fresh evaluation."
