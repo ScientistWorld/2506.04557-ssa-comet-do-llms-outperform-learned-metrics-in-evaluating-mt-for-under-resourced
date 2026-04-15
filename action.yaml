@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Switch to comet library (eval/comet_eval.py) using load_from_checkpoint + model.predict(). Previous DirectComet got 0.358 Spearman — tokenization likely wrong. Comet library handles tokenization/concat_sequences correctly."
+notes: "DirectComet tokenization fix failed: still 0.358 Spearman. Added custom sparsemax to replace entmax. Scores range 0.35-0.55 with very low std — model is producing near-constant outputs. Root cause: layer weights may be incorrectly loaded, or head weights wrong. Debug: layer weights softmax sum=24.6 (should be 1.0), and each LP shows 5 debug samples with tiny variance (std ~0.02-0.05). Next: verify softmax normalization and layer weight loading."

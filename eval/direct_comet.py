@@ -23,7 +23,38 @@ import torch
 import torch.nn as nn
 from transformers import AutoTokenizer, AutoModel
 
-# ─── Layerwise Attention ─────────────────────────────────────────────────────────
+# ─── Custom Sparsemax (replaces entmax when not available) ─────────────────────
+def sparsemax(logits: torch.Tensor, dim: int = -1) -> torch.Tensor:
+    """Sparsemax activation (Martins & Astudillo, 2016).
+
+    Projects onto the simplex (sum=1) while inducing sparsity — negative
+    inputs get exactly 0 weight. Matches the comet library's entmax import.
+
+    Args:
+        logits: Raw scalar parameters from LayerwiseAttention
+        dim: Dimension to normalize over
+    """
+    # Sort descending for projection
+    sorted_logits, indices = torch.sort(logits, dim=dim, descending=True)
+    # Compute cumulative sums to find the threshold
+    cumsum = torch.cumsum(sorted_logits, dim=dim)
+    # k = max index where (z_j - theta) >= (1 / k)
+    # We need (sorted_logits - theta) * k >= 1, so find first violating index
+    k_range = torch.arange(1, logits.shape[dim] + 1, device=logits.device, dtype=logits.dtype)
+    # Compute thresholds: sorted_logits - cumsum/k
+    thresholds = sorted_logits - cumsum / k_range
+    # Find first k where threshold >= 1/k
+    is_viable = (thresholds >= (1.0 / k_range)).float()
+    # Last viable position + 1 = k
+    k = is_viable.sum(dim=dim, keepdim=True).clamp(min=1)
+    # theta = (cumsum[k-1] - 1) / k
+    gather_indices = (k - 1).clamp(min=0).long()
+    if dim == -1:
+        gather_indices = gather_indices.expand_as(indices)
+    cumsum_k = cumsum.gather(dim, gather_indices)
+    theta = (cumsum_k - 1) / k.clamp(min=1)
+    # tau(x) = max(0, x - theta)
+    return torch.clamp(logits - theta, min=0)
 class LayerwiseAttention(nn.Module):
     """Mixes hidden states from all layers using learned sparsemax weights.
 
@@ -41,10 +72,10 @@ class LayerwiseAttention(nn.Module):
 
         if layer_transformation == "sparsemax":
             try:
-                from entmax import sparsemax
-                self.transform_fn = sparsemax
+                from entmax import sparsemax as _entmax
+                self.transform_fn = _entmax
             except ImportError:
-                self.transform_fn = torch.softmax
+                self.transform_fn = sparsemax
         else:
             self.transform_fn = torch.softmax
 

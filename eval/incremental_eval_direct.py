@@ -95,6 +95,33 @@ def main():
     model = DirectComet(ENCODER, CKPT, device=device)
     print("Model loaded.")
 
+    # DIAGNOSTIC: Verify softmax normalization and layer weights
+    layer_w = torch.cat([p.detach().cpu() for p in model.layer_attn.scalar_parameters])
+    from torch.nn.functional import softmax as softmax_fn
+    sw = softmax_fn(layer_w, dim=0)
+    print(f"\n=== DIAGNOSTIC ===")
+    print(f"  Raw layer weights: {layer_w[:5].tolist()}")
+    print(f"  Softmax weights:   {sw[:5].tolist()}")
+    print(f"  Softmax sum:       {sw.sum():.6f} (should be 1.0)")
+    print(f"  Entmax weights:    ", end="")
+    from eval.direct_comet import sparsemax
+    ew = sparsemax(layer_w, dim=0)
+    print(f"{ew[:5].tolist()}")
+    print(f"  Entmax sum:        {ew.sum():.6f} (should be 1.0)")
+    # Test head with random embedding
+    test_emb = torch.randn(1, 1024, device=device)
+    test_out = model.head(test_emb)
+    print(f"  Head output on rand input: mean={test_out.mean():.4f}, std={test_out.std():.4f}")
+    # Test layerwise attention on random layers
+    test_layers = [torch.randn(2, 10, 1024, device=device) for _ in range(25)]
+    test_mask = torch.ones(2, 10, device=device)
+    test_attn_out = model.layer_attn(test_layers, test_mask)
+    print(f"  LayerAttn output: mean={test_attn_out.mean():.4f}, std={test_attn_out.std():.4f}, shape={test_attn_out.shape}")
+    print(f"  Encoder hidden size: {model.hidden_size}")
+    print(f"  Encoder num layers: {model.num_layers}")
+    print(f"  max_positions: {model.max_positions}")
+    print("=" * 30 + "\n")
+
     # Load intermediate results
     intermediate = load_intermediate()
     all_results = intermediate.get("per_lp", {})
