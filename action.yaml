@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fix _layer_norm dimension mismatch (fa3b3bb + 1c4dd0f). variance.unsqueeze(-1) twice to get [B,1,1]. Also added layer_norm debug print. Verify hparams.layer_norm vs checkpoint reality."
+notes: "Switch to comet library (eval/comet_eval.py) using load_from_checkpoint + model.predict(). Previous DirectComet got 0.358 Spearman — tokenization likely wrong. Comet library handles tokenization/concat_sequences correctly."
