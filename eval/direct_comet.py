@@ -63,20 +63,17 @@ class LayerwiseAttention(nn.Module):
 
         Computes statistics over the FLATTENED (seq * hidden) dims per batch element.
         This normalizes per-sentence, not per-position like standard layer norm.
-
-        mask is raw attention_mask [batch, seq]. We create broadcast_mask [batch, seq, 1]
-        inside this function, matching comet library's _layer_norm.
         """
         broadcast_mask = mask.unsqueeze(-1)
         tensor_masked = tensor * broadcast_mask
-        batch_size, _, input_dim = tensor.size()
+        batch_size, seq_len, input_dim = tensor.size()
         mask_float = mask.float()
         num_elements_not_masked = mask_float.sum(1) * input_dim
         mean = tensor_masked.view(batch_size, -1).sum(1)
         mean = (mean / num_elements_not_masked.clamp(min=1.0)).view(batch_size, 1, 1)
         variance = (((tensor_masked - mean) * broadcast_mask) ** 2).view(batch_size, -1).sum(1)
         variance = variance / num_elements_not_masked.clamp(min=1e-12)
-        normalized = (tensor - mean) / (variance.unsqueeze(-1) + 1e-12).sqrt()
+        normalized = (tensor - mean) / (variance.view(batch_size, 1, 1) + 1e-12).sqrt()
         return normalized
 
     def forward(self, tensors: List[torch.Tensor], mask: Optional[torch.Tensor] = None) -> torch.Tensor:
