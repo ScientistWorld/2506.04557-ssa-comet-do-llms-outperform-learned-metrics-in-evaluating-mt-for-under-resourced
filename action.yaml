@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fix detach() before numpy() on requires_grad tensors (e543ce4). Previous crash: layer_norm path fix (295805e). Resubmitting after detach fix."
+notes: "Fix numpy f-string format in layer weight verification (6fcc21d). Model loads correctly (25 non-zero weights confirmed). Previous fixes: detach() (e543ce4), layer_norm path (295805e). Resubmitting."
