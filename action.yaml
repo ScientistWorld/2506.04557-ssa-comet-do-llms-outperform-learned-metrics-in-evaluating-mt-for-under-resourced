@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Sparsemax now correct (sum=1.0). Still 0.358 Spearman. Diagnostic: head first layer weight std=0.0179 — extremely small. Head output std=0.276 on rand input. LayerAttn output std=0.269 on rand layers. Need deeper diagnostic: encoder CLS embeddings per-sample std, all head layer weight stds, encoder hidden state variation across samples."
+notes: "RC=1: AttributeError 'word_embedding' → 'word_embeddings'. Fixed. Head weights confirmed: layer0 std=0.0179, layer3 std=0.0104, layer6 std=0.0018 — these are normal for small initializations. Diagnostic will now complete: encoder embeddings, CLS emb per-sample std, hidden state variation."

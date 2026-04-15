@@ -127,7 +127,7 @@ def main():
             w = child.weight.detach().cpu()
             print(f"  Head layer {idx} ({type(child).__name__}): weight shape={list(w.shape)}, mean={w.mean():.6f}, std={w.std():.6f}")
     # Verify encoder embedding is non-zero by checking word embeddings
-    word_emb = model.encoder.embeddings.word_embedding.weight.detach().cpu()
+    word_emb = model.encoder.embeddings.word_embeddings.weight.detach().cpu()
     print(f"  Encoder word embedding: shape={list(word_emb.shape)}, mean={word_emb.mean():.4f}, std={word_emb.std():.4f}")
     # Run encoder on dummy input to verify hidden states vary
     dummy_ids = torch.randint(0, 250000, (4, 20), device=device)
