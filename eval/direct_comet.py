@@ -66,14 +66,15 @@ class LayerwiseAttention(nn.Module):
         """
         broadcast_mask = mask.unsqueeze(-1)
         tensor_masked = tensor * broadcast_mask
-        batch_size, seq_len, input_dim = tensor.size()
+        batch_size, _, input_dim = tensor.size()
         mask_float = mask.float()
         num_elements_not_masked = mask_float.sum(1) * input_dim
-        mean = tensor_masked.view(batch_size, -1).sum(1)
-        mean = (mean / num_elements_not_masked.clamp(min=1.0)).view(batch_size, 1, 1)
+        mean = tensor_masked.view(batch_size, -1).sum(1) / num_elements_not_masked.clamp(min=1.0)
+        mean = mean.unsqueeze(-1).unsqueeze(-1)  # [B] -> [B,1,1]
         variance = (((tensor_masked - mean) * broadcast_mask) ** 2).view(batch_size, -1).sum(1)
         variance = variance / num_elements_not_masked.clamp(min=1e-12)
-        normalized = (tensor - mean) / (variance.view(batch_size, 1, 1) + 1e-12).sqrt()
+        variance = variance.unsqueeze(-1).unsqueeze(-1)  # [B] -> [B,1,1]
+        normalized = (tensor - mean) / (variance + 1e-12).sqrt()
         return normalized
 
     def forward(self, tensors: List[torch.Tensor], mask: Optional[torch.Tensor] = None) -> torch.Tensor:
@@ -232,6 +233,7 @@ class DirectComet:
         # Build layerwise attention using self.num_layers (set above) and state_dict (set above)
         layer_transformation = hparams.get("layer_transformation", "sparsemax")
         layer_norm = hparams.get("layer_norm", False)
+        print(f"  Layer norm from checkpoint: {layer_norm}")
 
         # Extract layer weights from checkpoint
         import re
