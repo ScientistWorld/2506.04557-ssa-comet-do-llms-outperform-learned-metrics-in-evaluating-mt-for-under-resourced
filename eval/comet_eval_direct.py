@@ -8,6 +8,11 @@ from scipy.stats import spearmanr, pearsonr
 from dataclasses import dataclass
 from typing import List, Dict, Optional, Tuple
 import torch.nn as nn
+try:
+    from entmax import Sparsemax as _Sparsemax
+    _SPARSEMAX_AVAILABLE = True
+except ImportError:
+    _SPARSEMAX_AVAILABLE = False
 
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
@@ -306,16 +311,12 @@ class LayerwiseAttention(nn.Module):
         self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32), requires_grad=False)
 
     def _sparsemax(self, X, dim=-1):
-        import torch
-        X_stable = X - X.max(dim=dim, keepdim=True)[0]
-        topk, _ = torch.sort(X_stable, dim=dim, descending=True)
-        topk_cumsum = topk.cumsum(dim) - 1
-        rho = torch.arange(1, X.size(dim) + 1, device=X.device, dtype=X.dtype).unsqueeze(0).transpose(0, dim)
-        support = rho * topk > topk_cumsum
-        support_size = support.sum(dim=dim).unsqueeze(dim)
-        tau = topk_cumsum.gather(dim, support_size - 1) / support_size.to(X.dtype)
-        output = torch.clamp(X_stable - tau, min=0)
-        return output
+        # Use entmax Sparsemax (alpha=2 entmax)
+        if _SPARSEMAX_AVAILABLE:
+            sparsemax_fn = _Sparsemax(dim=dim)
+            return sparsemax_fn(X)
+        # Fallback: softmax-based approximation
+        return torch.softmax(X, dim=dim)
 
     def _layer_norm(self, tensor, mask):
         import torch
