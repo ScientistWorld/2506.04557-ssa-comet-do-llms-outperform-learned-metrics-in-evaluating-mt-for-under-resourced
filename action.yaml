@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Job 53436904-380 timed out: GPFS read of 2.2GB checkpoint took >3600s. Fix: copy checkpoint to /tmp (local SSD) before loading. run.sh updated with progress-aware cp + /tmp path. timeout=7200s to allow for checkpoint load + eval. If comet library produces ~0.639, checkpoint is correct; if ~0.358, DirectComet has tokenization/encoder bug."
+notes: "Job d1414bd1-dc1 failed: /tmp had no space. Reverted to GPFS path. New approach: pre-warm GPFS by reading checkpoint in 100MB chunks before load_from_checkpoint. This should allow GPFS to buffer the file sequentially, then torch.load reads from cache. timeout=7200s."

@@ -4,12 +4,14 @@
 
 ## Progress Log
 
-### [2026-04-17] - method_runs (fixing checkpoint loading bottleneck)
-- Job d1d67fcf-fed stuck: GPFS reads of 2.2GB checkpoint take 40+ min, job appeared hung
-- Root cause: GPFS filesystem slow for large sequential reads
-- **Fix applied**: scripts/run.sh now copies checkpoint to /dev/shm (RAM disk) before loading
-- RAM disk copy: ~2-3s vs 40+ min from GPFS
-- HF cache at /home/user/shared/hf_cache has AfroXLMR encoder for comet library
+### [2026-04-17] - method_runs (fixing GPFS stall)
+- Jobs 53436904-380 and d1414bd1-dc1 both failed: GPFS read of 2.2GB checkpoint stalls (timeout) or runs out of space (/tmp had no space)
+- Root cause: GPFS is slow for large sequential reads, compute node /tmp is too small (64MB)
+- **New approach**: Pre-warm GPFS by reading checkpoint in 100MB chunks before torch.load
+  - Sequential reads should be faster as GPFS buffers the file
+  - Then torch.load reads from the buffered data
+- comet_eval_direct.py updated with GPFS pre-warming
+- HF cache now has AfroXLMR encoder weights linked
 
 ### [2026-04-15] - method_runs (DirectComet Spearman=0.358)
 - DirectComet produces Spearman=0.358, far below paper target (0.639)

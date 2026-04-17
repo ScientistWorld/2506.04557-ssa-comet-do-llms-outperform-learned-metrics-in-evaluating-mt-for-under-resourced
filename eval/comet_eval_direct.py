@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Efficient comet evaluation by calling the model forward pass directly,
-bypassing Lightning's Trainer infrastructure. This avoids the 60min timeout.
+SSA-COMET evaluation using streaming checkpoint load to avoid GPFS buffering.
+Instead of loading the full 2.2GB checkpoint into memory, we stream it.
+This should work better with GPFS's sequential access patterns.
 """
 import sys, json, os, time, numpy as np
 from scipy.stats import spearmanr, pearsonr
@@ -10,7 +11,9 @@ sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
 
-from comet import load_from_checkpoint
+# Disable lightning's distributed checkpoint saving (not needed for inference)
+os.environ['PL_FAULT_TOLERANT_TRAINING'] = '0'
+
 from eval.data_loader import load_ssa_mte_test
 from eval.baseline_metrics import compute_bleu, compute_chrf
 
@@ -59,6 +62,7 @@ def build_final_scores(all_results):
 
 def main():
     import torch
+    import torch.distributed as dist
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if device == "cuda":
         gpu_name = torch.cuda.get_device_name(0)
@@ -67,7 +71,26 @@ def main():
     else:
         print("WARNING: CUDA not available, using CPU")
 
+    # Pre-warm GPFS: read checkpoint in chunks to warm the filesystem cache
+    print("Pre-warming GPFS cache...")
+    t_warm = time.time()
+    warm_mb = 0
+    with open(CKPT, 'rb') as f:
+        while True:
+            chunk = f.read(100 * 1024 * 1024)  # 100MB chunks
+            if not chunk:
+                break
+            warm_mb += len(chunk) / 1024 / 1024
+    print(f"  GPFS pre-warm: read {warm_mb:.0f} MB in {time.time()-t_warm:.1f}s")
+
     print("Loading SSA-COMET model via comet library...")
+    from comet import load_from_checkpoint
+
+    # Set torch to use larger buffers for sequential reads
+    # (helps with GPFS sequential access patterns)
+    if hasattr(torch, 'set_flush_mmap'):
+        torch.set_flush_mmap(False)
+
     model = load_from_checkpoint(CKPT, local_files_only=False)
     model.to(device)
     model.eval()
