@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Replaced comet library with DirectSSACOMET: direct transformers + torch.load, no comet library. Avoids timeout issues. Pre-warms GPFS before loading. Encoder from HF cache (symlinked AfroXLMR). If Spearman ~0.639, approach works. If ~0.358, DirectComet had different bugs. timeout=7200s."
+notes: "Fixed: tokenizer.json downloaded to AfroXLMR dir (was missing from HF cache blobs). DirectSSACOMET uses local AfroXLMR dir for tokenizer. Uses use_fast=False for slow tokenizer. Pre-warms GPFS checkpoint. If Spearman ~0.639, approach works; if ~0.358, different bugs."

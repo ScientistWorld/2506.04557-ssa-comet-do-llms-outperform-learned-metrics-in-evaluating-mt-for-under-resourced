@@ -4,15 +4,12 @@
 
 ## Progress Log
 
-### [2026-04-17] - method_runs (replacing comet library with direct inference)
-- Job d2198939-0c2 orphaned (Ray actor died) at checkpoint loading — same issue
-- GPFS pre-warm works (0.6s for 2.2GB) but comet library's load_from_checkpoint still stalls
-- **New approach**: Replace comet library entirely with DirectSSACOMET
-  - Direct torch.load() on checkpoint (pre-warmed)
-  - Direct transformers.AutoModel for encoder (from HF cache symlink)
-  - Direct layerwise attention + head implementation
-  - No comet library dependency, no timeout risk
-- comet_eval_direct.py rewritten as DirectSSACOMET class
+### [2026-04-17] - method_runs (DirectSSACOMET v2 — tokenizer fix)
+- Job 91fe86fd-ce4: HF cache blobs missing, tokenizer.json not loadable
+- Fix: Downloaded tokenizer.json (17MB) from HuggingFace to AfroXLMR dir
+- Fix: Added use_fast=False to force slow tokenizer (no sentencepiece file)
+- DirectSSACOMET: direct torch.load + transformers + custom layerwise attention + head
+- GPFS pre-warm confirmed working (0.6s for 2.2GB)
 
 ### [2026-04-15] - method_runs (DirectComet Spearman=0.358)
 - DirectComet produces Spearman=0.358, far below paper target (0.639)

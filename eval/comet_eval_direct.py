@@ -22,7 +22,7 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
 
 FINAL_FILE = "/home/user/scoring/scores.json"
 CKPT_PATH = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
-ENCODER_PATH = "/home/user/shared/hf_cache/models--Davlan--afro-xlmr-large-76L/snapshots/14a5ee38911f7f9992cf7a1c5fcd1588d9d14319"
+ENCODER_PATH = "/home/user/checkpoints/afro_xlmr"
 
 
 def build_final_scores(all_results):
@@ -72,7 +72,7 @@ class DirectSSACOMET:
 
         print(f"Loading tokenizer from {encoder_path}...")
         self.tokenizer = AutoTokenizer.from_pretrained(
-            encoder_path, local_files_only=True, trust_remote_code=True
+            encoder_path, local_files_only=True, trust_remote_code=True, use_fast=False
         )
 
         print("Pre-warming GPFS...")
