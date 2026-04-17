@@ -534,7 +534,7 @@ class DirectComet:
                 enc_mt_ref = build_concat_inputs_batch(mt_texts, ref_texts, None)
                 enc_full = build_concat_inputs_batch(mt_texts, src_texts, ref_texts)
 
-                def encode_and_score(enc_input):
+                def encode_and_score(enc_input, pool="cls"):
                     try:
                         outputs = self.encoder(**enc_input, output_hidden_states=True)
                     except Exception as e:
@@ -550,7 +550,17 @@ class DirectComet:
                     except Exception as e:
                         raise RuntimeError(f"Layer attention failed: {e}") from e
                     try:
-                        result = self.head(emb[:, 0, :]).squeeze(-1)
+                        if pool == "cls":
+                            pooled = emb[:, 0, :]
+                        elif pool == "avg":
+                            # Average pooling over all non-padding tokens
+                            mask = enc_input["attention_mask"].unsqueeze(-1).float()
+                            pooled = (emb * mask).sum(1) / mask.sum(1).clamp(min=1)
+                        elif pool == "avgsep":
+                            # Average pooling over all non-padding tokens (same as avg for our case)
+                            mask = enc_input["attention_mask"].unsqueeze(-1).float()
+                            pooled = (emb * mask).sum(1) / mask.sum(1).clamp(min=1)
+                        result = self.head(pooled).squeeze(-1)
                     except Exception as e:
                         raise RuntimeError(f"Head forward failed: {e}") from e
                     return result

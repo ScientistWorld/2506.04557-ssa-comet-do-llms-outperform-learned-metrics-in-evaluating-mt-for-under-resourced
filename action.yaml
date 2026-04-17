@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "RC=1: AttributeError 'word_embedding' → 'word_embeddings'. Fixed. Head weights confirmed: layer0 std=0.0179, layer3 std=0.0104, layer6 std=0.0018 — these are normal for small initializations. Diagnostic will now complete: encoder embeddings, CLS emb per-sample std, hidden state variation."
+notes: "comet_eval_direct.py with RAM disk checkpoint trick (copy 2.2GB to /dev/shm before loading). If comet library's load_from_checkpoint produces ~0.639 Spearman, checkpoint is correct and DirectComet bug confirmed. If ~0.358, data/tokenization issue exists."
