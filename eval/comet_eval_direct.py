@@ -72,7 +72,7 @@ class DirectSSACOMET:
 
         print(f"Loading tokenizer from {encoder_path}...")
         self.tokenizer = AutoTokenizer.from_pretrained(
-            encoder_path, local_files_only=True, trust_remote_code=True, use_fast=False
+            encoder_path, local_files_only=True, trust_remote_code=True, use_fast=True
         )
 
         print("Pre-warming GPFS...")
