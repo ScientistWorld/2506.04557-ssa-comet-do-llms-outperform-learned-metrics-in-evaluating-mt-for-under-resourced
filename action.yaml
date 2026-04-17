@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Job d1414bd1-dc1 failed: /tmp had no space. Reverted to GPFS path. New approach: pre-warm GPFS by reading checkpoint in 100MB chunks before load_from_checkpoint. This should allow GPFS to buffer the file sequentially, then torch.load reads from cache. timeout=7200s."
+notes: "Replaced comet library with DirectSSACOMET: direct transformers + torch.load, no comet library. Avoids timeout issues. Pre-warms GPFS before loading. Encoder from HF cache (symlinked AfroXLMR). If Spearman ~0.639, approach works. If ~0.358, DirectComet had different bugs. timeout=7200s."

@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """
-SSA-COMET evaluation using streaming checkpoint load to avoid GPFS buffering.
-Instead of loading the full 2.2GB checkpoint into memory, we stream it.
-This should work better with GPFS's sequential access patterns.
+SSA-COMET evaluation using direct transformers + torch.load.
+Bypasses the comet library entirely to avoid timeout/memory issues.
 """
 import sys, json, os, time, numpy as np
 from scipy.stats import spearmanr, pearsonr
+from dataclasses import dataclass
+from typing import List, Dict, Optional, Tuple
 
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
-
-# Disable lightning's distributed checkpoint saving (not needed for inference)
-os.environ['PL_FAULT_TOLERANT_TRAINING'] = '0'
+os.environ['COMET_CACHE_DIR'] = '/home/user/shared/hf_cache'
 
 from eval.data_loader import load_ssa_mte_test
 from eval.baseline_metrics import compute_bleu, compute_chrf
@@ -21,7 +20,8 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
        "eng-twi", "eng-yor", "fra-ewe", "fra-wol", "por-vmw", "por-nya"]
 
 FINAL_FILE = "/home/user/scoring/scores.json"
-CKPT = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
+CKPT_PATH = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
+ENCODER_PATH = "/home/user/shared/hf_cache/models--Davlan--afro-xlmr-large-76L/snapshots/14a5ee38911f7f9992cf7a1c5fcd1588d9d14319"
 
 
 def build_final_scores(all_results):
@@ -60,67 +60,324 @@ def build_final_scores(all_results):
     return scores, avg_spear
 
 
+class DirectSSACOMET:
+    """Direct SSA-COMET-MTL evaluation without comet library overhead."""
+
+    def __init__(self, ckpt_path: str, encoder_path: str, device: str = "cuda"):
+        import torch
+        from transformers import AutoTokenizer, AutoModel, AutoConfig
+
+        self.device = device
+
+        print(f"Loading tokenizer from {encoder_path}...")
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            encoder_path, local_files_only=True, trust_remote_code=True
+        )
+
+        print("Pre-warming GPFS...")
+        t0 = time.time()
+        with open(ckpt_path, 'rb') as f:
+            total = 0
+            while f.read(100 * 1024 * 1024):
+                total += 1
+        print(f"  GPFS pre-warm: {total*100}MB in {time.time()-t0:.1f}s")
+
+        print("Loading checkpoint...")
+        t0 = time.time()
+        sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+        if isinstance(sd, dict):
+            state_dict = sd.get("state_dict", sd)
+            hparams = sd.get("hyper_parameters", sd.get("hparams", {}))
+        else:
+            state_dict = sd
+            hparams = {}
+        print(f"  Checkpoint loaded in {time.time()-t0:.1f}s")
+        print(f"  Checkpoint keys: {len(state_dict)}")
+
+        # Load encoder config
+        config = AutoConfig.from_pretrained(encoder_path, local_files_only=True)
+        config.output_hidden_states = True
+
+        print(f"Loading encoder from {encoder_path}...")
+        t0 = time.time()
+        self.encoder = AutoModel.from_pretrained(
+            encoder_path, local_files_only=True, trust_remote_code=True, config=config
+        )
+        self.encoder.to(device)
+        self.encoder.eval()
+        print(f"  Encoder loaded in {time.time()-t0:.1f}s ({type(self.encoder).__name__})")
+        print(f"  Hidden size: {self.encoder.config.hidden_size}, Layers: {self.encoder.config.num_hidden_layers}")
+
+        # Build layerwise attention
+        num_layers = self.encoder.config.num_hidden_layers + 1
+        layer_transformation = hparams.get("layer_transformation", "sparsemax")
+        layer_norm = hparams.get("layer_norm", False)
+
+        import re
+        layer_weights = [0.0] * num_layers
+        for k, v in state_dict.items():
+            if "layerwise_attention.scalar_parameters" in k:
+                m = re.search(r"layerwise_attention\.scalar_parameters\.(\d+)", k)
+                if m:
+                    layer_weights[int(m.group(1))] = v.item() if hasattr(v, 'item') else float(v)
+
+        self.layer_attn = LayerwiseAttention(
+            num_layers=num_layers,
+            layer_norm=layer_norm,
+            layer_weights=layer_weights,
+            layer_transformation=layer_transformation,
+            device=device
+        )
+
+        # Load layer attention weights
+        attn_sd = {}
+        for k, v in state_dict.items():
+            if "layerwise_attention" in k:
+                stripped = k.replace("layerwise_attention.", "")
+                attn_sd[stripped] = v
+        missing_la, _ = self.layer_attn.load_state_dict(attn_sd, strict=False)
+        self.layer_attn.to(device)
+        self.layer_attn.eval()
+
+        # Build head
+        hidden_sizes = hparams.get("hidden_sizes", [3072, 1024])
+        dropout = hparams.get("dropout", 0.1)
+        activations = hparams.get("activations", "Tanh")
+        self.head = CometHead(
+            in_dim=self.encoder.config.hidden_size,
+            hidden_sizes=hidden_sizes,
+            activations=activations,
+            dropout=dropout,
+            device=device
+        )
+
+        head_sd = {}
+        for k, v in state_dict.items():
+            if k.startswith("estimator."):
+                kk = k[10:]
+                head_sd[kk] = v
+        missing_h, _ = self.head.load_state_dict(head_sd, strict=False)
+        self.head.to(device)
+        self.head.eval()
+
+        self.pool = hparams.get("pool", "avg")
+        print(f"  Pool: {self.pool}")
+
+        # Print diagnostics
+        weights = torch.cat([p.detach().cpu() for p in self.layer_attn.scalar_parameters]).numpy()
+        print(f"  Layer weights (first 5): {weights[:5].tolist()}")
+        print(f"  Layer weights non-zero: {np.count_nonzero(weights)}")
+
+    def predict_batch(self, samples: List[Dict], batch_size: int = 8) -> np.ndarray:
+        import torch
+
+        all_scores = []
+        sep_id = self.tokenizer.sep_token_id
+        cls_id = self.tokenizer.cls_token_id
+        pad_id = self.tokenizer.pad_token_id
+
+        max_len = 512
+
+        with torch.no_grad():
+            for i in range(0, len(samples), batch_size):
+                batch = samples[i:i + batch_size]
+                n = len(batch)
+
+                # Build 3 inputs: (mt, src), (mt, ref), (mt, src, ref)
+                inputs = []
+                for seg2_texts in [None, None, None]:
+                    enc_mt = self.tokenizer(
+                        [s["mt"] for s in batch],
+                        padding=True, truncation=True,
+                        max_length=510, return_tensors="pt"
+                    )
+                    if seg2_texts is None:
+                        seg_texts = [s["src"] for s in batch]
+                    else:
+                        seg_texts = [s["ref"] for s in batch]
+
+                    enc_seg = self.tokenizer(
+                        seg_texts,
+                        padding=True, truncation=True,
+                        max_length=510, return_tensors="pt"
+                    )
+
+                    all_ids = []
+                    all_masks = []
+                    for j in range(n):
+                        mt_len = enc_mt["attention_mask"][j].sum().item()
+                        seg_len = enc_seg["attention_mask"][j].sum().item()
+                        mt_ids = enc_mt["input_ids"][j][:mt_len].tolist()
+                        seg_ids = enc_seg["input_ids"][j][:seg_len].tolist()
+                        mt_content = mt_ids[1:-1]
+                        seg_content = seg_ids[1:-1]
+
+                        if seg2_texts is None:
+                            seq = self.tokenizer.build_inputs_with_special_tokens(mt_content, seg_content)
+                        else:
+                            enc_ref = self.tokenizer(
+                                [s["ref"] for s in batch],
+                                padding=True, truncation=True,
+                                max_length=510, return_tensors="pt"
+                            )
+                            ref_len = enc_ref["attention_mask"][j].sum().item()
+                            ref_ids = enc_ref["input_ids"][j][:ref_len].tolist()
+                            ref_content = ref_ids[1:-1]
+                            seq1 = self.tokenizer.build_inputs_with_special_tokens(mt_content, seg_content)
+                            seq2 = self.tokenizer.build_inputs_with_special_tokens(seq1[1:-1], ref_content)
+                            seq = seq2
+
+                        if len(seq) > max_len:
+                            seq = seq[:max_len]
+                        all_ids.append(seq)
+                        all_masks.append([1] * len(seq))
+
+                    max_len_batch = max(len(s) for s in all_ids)
+                    batch_ids = []
+                    batch_masks = []
+                    for seq in all_ids:
+                        pad_len = max_len_batch - len(seq)
+                        batch_ids.append(seq + [pad_id] * pad_len)
+                        batch_masks.append([1] * len(seq) + [0] * pad_len)
+
+                    inputs.append({
+                        "input_ids": torch.tensor(batch_ids, device=self.device, dtype=torch.long),
+                        "attention_mask": torch.tensor(batch_masks, device=self.device, dtype=torch.long),
+                    })
+
+                # Score each input
+                s1 = self._score_input(inputs[0])
+                s2 = self._score_input(inputs[1])
+                s3 = self._score_input(inputs[2])
+                batch_scores = (s1 + s2 + s3) / 3
+                all_scores.extend(batch_scores.cpu().numpy().tolist())
+
+                if i == 0:
+                    print(f"    Debug: s1={[f'{x:.3f}' for x in s1.cpu().numpy()[:3]]}")
+                    print(f"    Debug: s2={[f'{x:.3f}' for x in s2.cpu().numpy()[:3]]}")
+                    print(f"    Debug: s3={[f'{x:.3f}' for x in s3.cpu().numpy()[:3]]}")
+                    print(f"    Debug: combined={[f'{x:.3f}' for x in batch_scores.cpu().numpy()[:5]]}")
+
+        return np.array(all_scores)
+
+    def _score_input(self, enc_input):
+        import torch
+        outputs = self.encoder(**enc_input, output_hidden_states=True)
+        if hasattr(outputs, 'intermediate_hidden_states'):
+            layers = outputs.intermediate_hidden_states
+        elif hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
+            layers = outputs.hidden_states
+        else:
+            layers = [outputs.last_hidden_state]
+
+        emb = self.layer_attn(list(layers), enc_input["attention_mask"])
+
+        if self.pool == "cls":
+            pooled = emb[:, 0, :]
+        else:
+            mask = enc_input["attention_mask"].unsqueeze(-1).float()
+            pooled = (emb * mask).sum(1) / mask.sum(1).clamp(min=1)
+
+        return self.head(pooled)
+
+
+class LayerwiseAttention:
+    def __init__(self, num_layers, layer_norm, layer_weights, layer_transformation, device):
+        import torch
+        import torch.nn as nn
+        self.num_layers = num_layers
+        self.layer_norm = layer_norm
+        self.device = device
+
+        if layer_transformation == "sparsemax":
+            self.transform_fn = self._sparsemax
+        else:
+            self.transform_fn = lambda w, d: torch.softmax(w, dim=d)
+
+        self.scalar_parameters = nn.ParameterList([
+            nn.Parameter(torch.tensor([layer_weights[i]], dtype=torch.float32), requires_grad=False)
+            for i in range(num_layers)
+        ])
+        self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32), requires_grad=False)
+
+    def _sparsemax(self, X, dim=-1):
+        import torch
+        X_stable = X - X.max(dim=dim, keepdim=True)[0]
+        topk, _ = torch.sort(X_stable, dim=dim, descending=True)
+        topk_cumsum = topk.cumsum(dim) - 1
+        rho = torch.arange(1, X.size(dim) + 1, device=X.device, dtype=X.dtype).unsqueeze(0).transpose(0, dim)
+        support = rho * topk > topk_cumsum
+        support_size = support.sum(dim=dim).unsqueeze(dim)
+        tau = topk_cumsum.gather(dim, support_size - 1) / support_size.to(X.dtype)
+        output = torch.clamp(X_stable - tau, min=0)
+        return output
+
+    def _layer_norm(self, tensor, mask):
+        import torch
+        broadcast_mask = mask.unsqueeze(-1)
+        tensor_masked = tensor * broadcast_mask
+        batch_size, seq_len, input_dim = tensor.size()
+        mask_float = mask.float()
+        num_elements = mask_float.sum(1) * input_dim
+        mean = tensor_masked.view(batch_size, -1).sum(1) / num_elements.clamp(min=1.0)
+        mean = mean.unsqueeze(-1).unsqueeze(-1)
+        variance = (((tensor_masked - mean) * broadcast_mask) ** 2).view(batch_size, -1).sum(1)
+        variance = variance / num_elements.clamp(min=1e-12)
+        variance = variance.unsqueeze(-1).unsqueeze(-1)
+        normalized = (tensor - mean) / (variance + 1e-12).sqrt()
+        return normalized
+
+    def forward(self, tensors, mask):
+        import torch
+        if len(tensors) != self.num_layers:
+            raise ValueError(f"Expected {self.num_layers} tensors, got {len(tensors)}")
+
+        weights = torch.cat([p for p in self.scalar_parameters])
+        normed_weights = self.transform_fn(weights, dim=0)
+
+        pieces = []
+        for weight, tensor in zip(torch.split(normed_weights, 1), tensors):
+            if self.layer_norm:
+                pieces.append(weight * self._layer_norm(tensor, mask))
+            else:
+                pieces.append(weight * tensor)
+        return self.gamma * sum(pieces)
+
+
+class CometHead(nn.Module):
+    def __init__(self, in_dim, hidden_sizes, activations, dropout, device):
+        super().__init__()
+        self.device = device
+        layers = []
+        dim = in_dim
+        for h_dim in hidden_sizes:
+            layers.extend([
+                nn.Linear(dim, h_dim),
+                nn.Tanh() if activations == "Tanh" else nn.ReLU(),
+                nn.Dropout(dropout),
+            ])
+            dim = h_dim
+        layers.append(nn.Linear(dim, 1))
+        self.ff = nn.Sequential(*layers)
+        self.to(device)
+
+    def forward(self, x):
+        return self.ff(x).squeeze(-1)
+
+
 def main():
     import torch
-    import torch.distributed as dist
     device = "cuda" if torch.cuda.is_available() else "cpu"
     if device == "cuda":
         gpu_name = torch.cuda.get_device_name(0)
-        gpu_mem = torch.cuda.get_device_properties(0).total_memory / 1024**3
+        gpu_mem = torch.cuda.get_device_properties(0).total_memory() / 1024**3
         print(f"GPU: {gpu_name} ({gpu_mem:.1f} GB)")
     else:
         print("WARNING: CUDA not available, using CPU")
 
-    # Pre-warm GPFS: read checkpoint in chunks to warm the filesystem cache
-    print("Pre-warming GPFS cache...")
-    t_warm = time.time()
-    warm_mb = 0
-    with open(CKPT, 'rb') as f:
-        while True:
-            chunk = f.read(100 * 1024 * 1024)  # 100MB chunks
-            if not chunk:
-                break
-            warm_mb += len(chunk) / 1024 / 1024
-    print(f"  GPFS pre-warm: read {warm_mb:.0f} MB in {time.time()-t_warm:.1f}s")
-
-    print("Loading SSA-COMET model via comet library...")
-    from comet import load_from_checkpoint
-
-    # Set torch to use larger buffers for sequential reads
-    # (helps with GPFS sequential access patterns)
-    if hasattr(torch, 'set_flush_mmap'):
-        torch.set_flush_mmap(False)
-
-    model = load_from_checkpoint(CKPT, local_files_only=False)
-    model.to(device)
-    model.eval()
-    print(f"Model loaded: {type(model).__name__}")
-    print(f"  Encoder: {type(model.encoder).__name__}")
-    print(f"  Has layerwise_attention: {hasattr(model, 'layerwise_attention')}")
-    print(f"  Has estimator: {hasattr(model, 'estimator')}")
-    print(f"  Pool: {model.hparams.pool}")
-    print(f"  Layer: {model.hparams.layer}")
-    print(f"  Layer_norm: {model.hparams.layer_norm}")
-    print(f"  Layer_transformation: {model.hparams.layer_transformation}")
-
-    # Print layer attention weights
-    if hasattr(model, 'layerwise_attention'):
-        la = model.layerwise_attention
-        weights = torch.cat([p.detach().cpu() for p in la.scalar_parameters])
-        print(f"  Layer weights: {weights[:5].tolist()}")
-        print(f"  Layer weights non-zero: {np.count_nonzero(weights.numpy())}")
-
-    # Print estimator weights
-    if hasattr(model, 'estimator'):
-        head = model.estimator.ff
-        children = list(head.children())
-        for idx, child in enumerate(children):
-            if hasattr(child, 'weight'):
-                w = child.weight.detach().cpu()
-                print(f"  Head layer {idx}: shape={list(w.shape)}, std={w.std():.6f}")
+    model = DirectSSACOMET(CKPT_PATH, ENCODER_PATH, device)
 
     all_results = {}
-
     for lp in LPS:
         print(f"\n=== {lp} ===")
         try:
@@ -131,41 +388,9 @@ def main():
         n = len(test_data)
         print(f"  {n} samples")
 
-        # Prepare data for comet model
-        comet_data = [{"src": d["src"], "mt": d["mt"], "ref": d["ref"]} for d in test_data]
-
         t0 = time.time()
-        all_scores = []
-
-        batch_size = 16
-        with torch.no_grad():
-            for i in range(0, len(comet_data), batch_size):
-                batch_data = comet_data[i:i+batch_size]
-                # Prepare this batch using model's prepare_sample
-                batch_inputs = model.prepare_sample(batch_data, stage="predict")
-                # batch_inputs is a tuple of 3 dicts for 3-input model
-                if isinstance(batch_inputs, tuple):
-                    batch_tensors = tuple(
-                        {k: v.to(device) for k, v in inp.items()}
-                        for inp in batch_inputs
-                    )
-                else:
-                    batch_tensors = {k: v.to(device) for k, v in batch_inputs.items()}
-
-                # Call forward directly
-                if isinstance(batch_tensors, tuple):
-                    # 3-input model: pass each input as separate kwarg dict
-                    prediction = model(**batch_tensors[0], **batch_tensors[1], **batch_tensors[2])
-                else:
-                    prediction = model(**batch_tensors)
-                scores = prediction.score.cpu().numpy().tolist()
-                all_scores.extend(scores)
-
-                if i == 0:
-                    print(f"    Debug: first 5 scores: {[f'{s:.3f}' for s in all_scores[:5]]}")
-                    print(f"    Debug: mean={np.mean(all_scores[:100]):.4f}, std={np.std(all_scores[:100]):.4f}")
-
-        comet_scores = np.array(all_scores)
+        comet_data = [{"src": d["src"], "mt": d["mt"], "ref": d["ref"]} for d in test_data]
+        comet_scores = model.predict_batch(comet_data, batch_size=8)
         elapsed = time.time() - t0
 
         human_scores = np.array([d['z_score'] for d in test_data])
@@ -198,15 +423,12 @@ def main():
             json.dump(scores_out, f, indent=2)
         print(f"  [Progress: {len(all_results)}/{len(LPS)} LPs, avg Spearman={avg_spear:.3f}]")
 
-    # Final summary
     print("\n" + "="*60)
     print("FINAL RESULTS")
     print("="*60)
     scores_out, avg_spear = build_final_scores(all_results)
     print(f"\nAvg Spearman: {avg_spear:.3f}")
     print(f"Paper target: 0.639")
-    print(f"Match: {'YES' if abs(avg_spear - 0.639) < 0.05 else 'CLOSE'}")
-
     print(f"\nResults written to {FINAL_FILE}")
 
 

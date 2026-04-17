@@ -4,14 +4,15 @@
 
 ## Progress Log
 
-### [2026-04-17] - method_runs (fixing GPFS stall)
-- Jobs 53436904-380 and d1414bd1-dc1 both failed: GPFS read of 2.2GB checkpoint stalls (timeout) or runs out of space (/tmp had no space)
-- Root cause: GPFS is slow for large sequential reads, compute node /tmp is too small (64MB)
-- **New approach**: Pre-warm GPFS by reading checkpoint in 100MB chunks before torch.load
-  - Sequential reads should be faster as GPFS buffers the file
-  - Then torch.load reads from the buffered data
-- comet_eval_direct.py updated with GPFS pre-warming
-- HF cache now has AfroXLMR encoder weights linked
+### [2026-04-17] - method_runs (replacing comet library with direct inference)
+- Job d2198939-0c2 orphaned (Ray actor died) at checkpoint loading — same issue
+- GPFS pre-warm works (0.6s for 2.2GB) but comet library's load_from_checkpoint still stalls
+- **New approach**: Replace comet library entirely with DirectSSACOMET
+  - Direct torch.load() on checkpoint (pre-warmed)
+  - Direct transformers.AutoModel for encoder (from HF cache symlink)
+  - Direct layerwise attention + head implementation
+  - No comet library dependency, no timeout risk
+- comet_eval_direct.py rewritten as DirectSSACOMET class
 
 ### [2026-04-15] - method_runs (DirectComet Spearman=0.358)
 - DirectComet produces Spearman=0.358, far below paper target (0.639)
