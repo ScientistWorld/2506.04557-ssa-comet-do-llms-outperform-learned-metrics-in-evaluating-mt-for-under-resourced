@@ -7,6 +7,7 @@ import sys, json, os, time, numpy as np
 from scipy.stats import spearmanr, pearsonr
 from dataclasses import dataclass
 from typing import List, Dict, Optional, Tuple
+import torch.nn as nn
 
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
@@ -154,7 +155,10 @@ class DirectSSACOMET:
         head_sd = {}
         for k, v in state_dict.items():
             if k.startswith("estimator."):
-                kk = k[10:]
+                kk = k[10:]  # "estimator.ff.0.weight" -> "ff.0.weight"
+                # Strip "ff." prefix too since nn.Sequential uses "0.weight", "0.bias", etc.
+                if kk.startswith("ff."):
+                    kk = kk[3:]  # "ff.0.weight" -> "0.weight"
                 head_sd[kk] = v
         missing_h, _ = self.head.load_state_dict(head_sd, strict=False)
         self.head.to(device)
