@@ -285,8 +285,9 @@ class DirectSSACOMET:
         return self.head(pooled)
 
 
-class LayerwiseAttention:
+class LayerwiseAttention(nn.Module):
     def __init__(self, num_layers, layer_norm, layer_weights, layer_transformation, device):
+        super().__init__()
         import torch
         import torch.nn as nn
         self.num_layers = num_layers
