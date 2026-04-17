@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "comet_eval_direct.py with RAM disk checkpoint trick (copy 2.2GB to /dev/shm before loading). If comet library's load_from_checkpoint produces ~0.639 Spearman, checkpoint is correct and DirectComet bug confirmed. If ~0.358, data/tokenization issue exists."
+notes: "Job 53436904-380 timed out: GPFS read of 2.2GB checkpoint took >3600s. Fix: copy checkpoint to /tmp (local SSD) before loading. run.sh updated with progress-aware cp + /tmp path. timeout=7200s to allow for checkpoint load + eval. If comet library produces ~0.639, checkpoint is correct; if ~0.358, DirectComet has tokenization/encoder bug."
