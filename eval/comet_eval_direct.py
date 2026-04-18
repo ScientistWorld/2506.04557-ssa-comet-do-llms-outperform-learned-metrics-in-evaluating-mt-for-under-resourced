@@ -181,11 +181,6 @@ class DirectSSACOMET:
         import torch
 
         all_scores = []
-        sep_id = self.tokenizer.sep_token_id
-        cls_id = self.tokenizer.cls_token_id
-        pad_id = self.tokenizer.pad_token_id
-
-        max_len = 512
 
         with torch.no_grad():
             for i in range(0, len(samples), batch_size):
@@ -193,66 +188,23 @@ class DirectSSACOMET:
                 n = len(batch)
 
                 # Build 3 inputs: (mt, src), (mt, ref), (mt, src, ref)
+                mt_texts = [s["mt"] for s in batch]
+                src_texts = [s["src"] for s in batch]
+                ref_texts = [s["ref"] for s in batch]
+
                 inputs = []
-                for seg2_texts in [None, None, None]:
-                    enc_mt = self.tokenizer(
-                        [s["mt"] for s in batch],
-                        padding=True, truncation=True,
-                        max_length=510, return_tensors="pt"
-                    )
-                    if seg2_texts is None:
-                        seg_texts = [s["src"] for s in batch]
-                    else:
-                        seg_texts = [s["ref"] for s in batch]
 
-                    enc_seg = self.tokenizer(
-                        seg_texts,
-                        padding=True, truncation=True,
-                        max_length=510, return_tensors="pt"
-                    )
+                # Input 1: mt + src
+                enc1 = self._build_concat_input(mt_texts, src_texts, None)
+                inputs.append(enc1)
 
-                    all_ids = []
-                    all_masks = []
-                    for j in range(n):
-                        mt_len = enc_mt["attention_mask"][j].sum().item()
-                        seg_len = enc_seg["attention_mask"][j].sum().item()
-                        mt_ids = enc_mt["input_ids"][j][:mt_len].tolist()
-                        seg_ids = enc_seg["input_ids"][j][:seg_len].tolist()
-                        mt_content = mt_ids[1:-1]
-                        seg_content = seg_ids[1:-1]
+                # Input 2: mt + ref
+                enc2 = self._build_concat_input(mt_texts, ref_texts, None)
+                inputs.append(enc2)
 
-                        if seg2_texts is None:
-                            seq = self.tokenizer.build_inputs_with_special_tokens(mt_content, seg_content)
-                        else:
-                            enc_ref = self.tokenizer(
-                                [s["ref"] for s in batch],
-                                padding=True, truncation=True,
-                                max_length=510, return_tensors="pt"
-                            )
-                            ref_len = enc_ref["attention_mask"][j].sum().item()
-                            ref_ids = enc_ref["input_ids"][j][:ref_len].tolist()
-                            ref_content = ref_ids[1:-1]
-                            seq1 = self.tokenizer.build_inputs_with_special_tokens(mt_content, seg_content)
-                            seq2 = self.tokenizer.build_inputs_with_special_tokens(seq1[1:-1], ref_content)
-                            seq = seq2
-
-                        if len(seq) > max_len:
-                            seq = seq[:max_len]
-                        all_ids.append(seq)
-                        all_masks.append([1] * len(seq))
-
-                    max_len_batch = max(len(s) for s in all_ids)
-                    batch_ids = []
-                    batch_masks = []
-                    for seq in all_ids:
-                        pad_len = max_len_batch - len(seq)
-                        batch_ids.append(seq + [pad_id] * pad_len)
-                        batch_masks.append([1] * len(seq) + [0] * pad_len)
-
-                    inputs.append({
-                        "input_ids": torch.tensor(batch_ids, device=self.device, dtype=torch.long),
-                        "attention_mask": torch.tensor(batch_masks, device=self.device, dtype=torch.long),
-                    })
+                # Input 3: mt + src + ref
+                enc3 = self._build_concat_input(mt_texts, src_texts, ref_texts)
+                inputs.append(enc3)
 
                 # Score each input
                 s1 = self._score_input(inputs[0])
@@ -288,6 +240,55 @@ class DirectSSACOMET:
             pooled = (emb * mask).sum(1) / mask.sum(1).clamp(min=1)
 
         return self.head(pooled)
+
+    def _build_concat_input(self, mt_texts, seg_texts, seg2_texts):
+        import torch
+
+        sep_id = self.tokenizer.sep_token_id
+        pad_id = self.tokenizer.pad_token_id
+
+        enc_mt = self.tokenizer(
+            mt_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
+        )
+        enc_seg = self.tokenizer(
+            seg_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
+        )
+
+        batch_size = len(mt_texts)
+        all_ids = []
+        all_mask = []
+
+        if seg2_texts is not None:
+            enc_seg2 = self.tokenizer(
+                seg2_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
+            )
+            for i in range(batch_size):
+                mt_ids = [self.tokenizer.cls_token_id] + enc_mt["input_ids"][i] + [sep_id]
+                seg_ids = enc_seg["input_ids"][i] + [sep_id]
+                seg2_ids = enc_seg2["input_ids"][i] + [sep_id]
+                combined = mt_ids + seg_ids + seg2_ids
+                if len(combined) > 512:
+                    combined = combined[:511] + [sep_id]
+                length = len(combined)
+                pad_len = 512 - length
+                all_ids.append(combined + [pad_id] * pad_len)
+                all_mask.append([1] * length + [0] * pad_len)
+        else:
+            for i in range(batch_size):
+                mt_ids = [self.tokenizer.cls_token_id] + enc_mt["input_ids"][i] + [sep_id]
+                seg_ids = enc_seg["input_ids"][i] + [sep_id]
+                combined = mt_ids + seg_ids
+                if len(combined) > 512:
+                    combined = combined[:511] + [sep_id]
+                length = len(combined)
+                pad_len = 512 - length
+                all_ids.append(combined + [pad_id] * pad_len)
+                all_mask.append([1] * length + [0] * pad_len)
+
+        return {
+            "input_ids": torch.tensor(all_ids, dtype=torch.long).to(self.device),
+            "attention_mask": torch.tensor(all_mask, dtype=torch.long).to(self.device),
+        }
 
 
 class LayerwiseAttention(nn.Module):

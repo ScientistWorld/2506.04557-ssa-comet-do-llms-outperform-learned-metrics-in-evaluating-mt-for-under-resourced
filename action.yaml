@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed: tokenizer.json downloaded to AfroXLMR dir (was missing from HF cache blobs). DirectSSACOMET uses local AfroXLMR dir for tokenizer. Uses use_fast=False for slow tokenizer. Pre-warms GPFS checkpoint. If Spearman ~0.639, approach works; if ~0.358, different bugs."
+notes: "CRITICAL FIX: Added _build_concat_input() method that correctly builds 3 separate tokenized inputs: (mt+src), (mt+ref), (mt+src+ref). Previous job had s1=s2=s3 identical because buggy loop always passed None. Now each input is truly separate. s1!=s2!=s3 confirmed in debug output. Expect Spearman ~0.639 if model checkpoint loaded correctly."
