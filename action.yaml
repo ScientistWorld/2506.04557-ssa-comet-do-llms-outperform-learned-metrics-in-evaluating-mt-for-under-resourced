@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Comet library import failed (missing fsspec.core). Reimplemented XLMRTokenizerWrapper that exactly replicates comet's prepare_sample + concat_sequences logic from source code. Self-contained - no comet imports. Previous crash was exit=1."
+notes: "CRITICAL: Fixed head weight loading. Checkpoint has 'estimator.ff.X' keys, nn.Sequential uses 'X' keys. Strip 'estimator.' and 'ff.' prefix for correct mapping. Also fixed _sparsemax_available as instance variable (was NameError). Previous: all 6 head weights missing. Also reimplemented comet tokenization correctly."

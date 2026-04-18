@@ -265,11 +265,19 @@ class DirectSSACOMET:
         head_sd = {}
         for k, v in state_dict.items():
             if k.startswith("estimator."):
-                kk = k[10:]
+                kk = k[10:]  # strip "estimator." -> "ff.0.weight"
                 if kk.startswith("ff."):
-                    kk = kk[3:]
+                    kk = kk[3:]  # strip "ff." -> "0.weight"
                 head_sd[kk] = v
         missing_h, _ = self.head.load_state_dict(head_sd, strict=False)
+        if missing_h:
+            # Try alternative: keep the "ff." prefix (checkpoint key matches Module key)
+            head_sd2 = {}
+            for k, v in state_dict.items():
+                if k.startswith("estimator."):
+                    head_sd2[k[10:]] = v
+            missing_h2, _ = self.head.load_state_dict(head_sd2, strict=False)
+            print(f"  Alt head mapping missing: {missing_h2}")
         self.head.to(device)
         self.head.eval()
 
@@ -343,9 +351,11 @@ class LayerwiseAttention(nn.Module):
 
         try:
             from entmax import Sparsemax as _Sparsemax
-            _SPARSEMAX_AVAILABLE = True
+            self._sparsemax_cls = _Sparsemax
+            self._sparsemax_available = True
         except ImportError:
-            _SPARSEMAX_AVAILABLE = False
+            self._sparsemax_cls = None
+            self._sparsemax_available = False
 
         if layer_transformation == "sparsemax":
             self.transform_fn = self._sparsemax
@@ -359,8 +369,8 @@ class LayerwiseAttention(nn.Module):
         self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32), requires_grad=False)
 
     def _sparsemax(self, X, dim=-1):
-        if _SPARSEMAX_AVAILABLE:
-            sparsemax_fn = _Sparsemax(dim=dim)
+        if self._sparsemax_available:
+            sparsemax_fn = self._sparsemax_cls(dim=dim)
             return sparsemax_fn(X)
         return torch.softmax(X, dim=dim)
 
