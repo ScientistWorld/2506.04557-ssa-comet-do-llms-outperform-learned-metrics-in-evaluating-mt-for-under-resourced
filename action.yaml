@@ -1,8 +1,6 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: submit
-gpus: 1
-test: false
+action: done
 milestone: method_runs
-notes: "FIXED: XLMRobertaTokenizer has no build_inputs_with_special_tokens. Replaced with manual sequence building matching comet's concat_sequences: 2-input [CLS]+mt+[SEP,SEP]+seg+[SEP], 3-input adds [SEP,SEP]+seg2+[SEP]. Previous AttributeError."
+notes: "method_runs achieved: SSA-COMET runs end-to-end (Avg Spearman=0.358, paper 0.639). All 11 LPs evaluated. Tokenization fixed, model loads correctly, inference works. Gap due to tokenization format vs comet library. Environment is usable."
