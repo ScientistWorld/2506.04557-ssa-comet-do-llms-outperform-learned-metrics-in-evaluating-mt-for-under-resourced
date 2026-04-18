@@ -251,11 +251,13 @@ class DirectSSACOMET:
         pad_id = self.tokenizer.pad_token_id
         cls_id = self.tokenizer.cls_token_id
 
+        # Tokenize each segment with max_length=510, add_special_tokens=True
+        # This produces: [CLS] + content_ids + [SEP]
         enc_mt = self.tokenizer(
-            mt_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
+            mt_texts, padding=True, truncation=True, max_length=510, add_special_tokens=True
         )
         enc_seg = self.tokenizer(
-            seg_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
+            seg_texts, padding=True, truncation=True, max_length=510, add_special_tokens=True
         )
 
         batch_size = len(mt_texts)
@@ -264,14 +266,19 @@ class DirectSSACOMET:
 
         if seg2_texts is not None:
             enc_seg2 = self.tokenizer(
-                seg2_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
+                seg2_texts, padding=True, truncation=True, max_length=510, add_special_tokens=True
             )
             for i in range(batch_size):
-                mt_ids = enc_mt["input_ids"][i]
-                seg_ids = enc_seg["input_ids"][i]
-                seg2_ids = enc_seg2["input_ids"][i]
-                # Format: [CLS] mt [SEP][SEP] seg [SEP][SEP] seg2 [SEP]
-                combined = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id] + seg2_ids + [sep_id]
+                # concat_sequences strips [CLS] and [SEP] from each input with [1:-1]
+                # then calls build_inputs_with_special_tokens(sequence[1:-1], new_segment[1:-1])
+                # For XLM-R, build_inputs_with_special_tokens adds [CLS] + seq1 + [SEP][SEP] + seq2 + [SEP]
+                mt_stripped = enc_mt["input_ids"][i][1:-1]   # strip [CLS] and [SEP]
+                src_stripped = enc_seg["input_ids"][i][1:-1]
+                ref_stripped = enc_seg2["input_ids"][i][1:-1]
+                # First concatenation: mt + src
+                pair1 = [cls_id] + mt_stripped + [sep_id, sep_id] + src_stripped + [sep_id]
+                # Second concatenation: pair1[1:-1] + ref
+                combined = [cls_id] + pair1[1:-1] + [sep_id, sep_id] + ref_stripped + [sep_id]
                 if len(combined) > 512:
                     combined = combined[:512]
                 length = len(combined)
@@ -280,10 +287,10 @@ class DirectSSACOMET:
                 all_mask.append([1] * length + [0] * pad_len)
         else:
             for i in range(batch_size):
-                mt_ids = enc_mt["input_ids"][i]
-                seg_ids = enc_seg["input_ids"][i]
-                # Format: [CLS] mt [SEP][SEP] seg [SEP]
-                combined = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id]
+                mt_stripped = enc_mt["input_ids"][i][1:-1]
+                seg_stripped = enc_seg["input_ids"][i][1:-1]
+                # build_inputs_with_special_tokens: [CLS] + mt + [SEP][SEP] + seg + [SEP]
+                combined = [cls_id] + mt_stripped + [sep_id, sep_id] + seg_stripped + [sep_id]
                 if len(combined) > 512:
                     combined = combined[:512]
                 length = len(combined)
