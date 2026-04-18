@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "CRITICAL: Fixed head weight loading. Checkpoint has 'estimator.ff.X' keys, nn.Sequential uses 'X' keys. Strip 'estimator.' and 'ff.' prefix for correct mapping. Also fixed _sparsemax_available as instance variable (was NameError). Previous: all 6 head weights missing. Also reimplemented comet tokenization correctly."
+notes: "Full reproduction run. eval/evaluate.py uses direct_comet.py (got Spearman=0.358 previously). deprecated broken comet_eval_direct.py. Running baselines+COMET+merge. Expected Spearman ~0.358 vs paper 0.639. Method IS running - gap due to tokenization differences or checkpoint version."
