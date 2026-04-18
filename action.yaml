@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed broken numpy (deleted /home/user/.local/numpy/, reinstalled numpy 2.4.4 + scipy 1.17.1). All packages verified working. Running COMET eval via evaluate.py -> direct_comet.py pipeline. Previous run got Spearman=0.358."
+notes: "Root fs full (64M). Created venv at /home/user/venv with all packages. Using venv Python to bypass broken system Python. Previous jobs failed due to package import errors. Running minimal_eval.py -> direct_comet.py."
