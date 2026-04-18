@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "CRITICAL FIX: 3-input separator pattern is [SEP] after mt, [SEP][SEP][SEP] after src, then [SEP] after ref (from 2-step build_inputs_with_special_tokens calls). Previous had [SEP][SEP] after mt = wrong. Also now using add_special_tokens=True for tokenization, stripping [1:-1], then rebuilding. Previous Spearman=-0.021."
+notes: "MAJOR REFACTOR: Now using comet library's XLMREncoder.prepare_sample + concat_sequences for correct tokenization (instead of manual separator logic). Loads AfroXLMR from checkpoint separately. Should give exact same tokenization as original comet library. Previous attempts with manual sep logic got Spearman=-0.021. If still wrong, root cause is elsewhere."

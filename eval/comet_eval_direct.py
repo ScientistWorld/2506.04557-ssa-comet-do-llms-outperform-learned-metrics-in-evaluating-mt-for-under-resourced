@@ -1,18 +1,14 @@
 #!/usr/bin/env python3
 """
-SSA-COMET evaluation using direct transformers + torch.load.
-Bypasses the comet library entirely to avoid timeout/memory issues.
+SSA-COMET evaluation using comet library's XLMREncoder for correct tokenization.
+Uses the comet library's prepare_sample + concat_sequences for proper formatting,
+then applies custom layerwise attention + head from checkpoint.
 """
 import sys, json, os, time, numpy as np
 from scipy.stats import spearmanr, pearsonr
 from dataclasses import dataclass
 from typing import List, Dict, Optional, Tuple
 import torch.nn as nn
-try:
-    from entmax import Sparsemax as _Sparsemax
-    _SPARSEMAX_AVAILABLE = True
-except ImportError:
-    _SPARSEMAX_AVAILABLE = False
 
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
@@ -66,8 +62,8 @@ def build_final_scores(all_results):
     return scores, avg_spear
 
 
-class DirectSSACOMET:
-    """Direct SSA-COMET-MTL evaluation without comet library overhead."""
+class DirectSSACOMETv3:
+    """SSA-COMET using comet library's XLMREncoder for correct tokenization."""
 
     def __init__(self, ckpt_path: str, encoder_path: str, device: str = "cuda"):
         import torch
@@ -75,11 +71,20 @@ class DirectSSACOMET:
 
         self.device = device
 
+        # Use comet's XLMREncoder for correct prepare_sample + concat_sequences
+        sys.path.insert(0, '/home/user/.local')
+        from comet.encoders.xlmr import XLMREncoder
+
         print(f"Loading tokenizer from {encoder_path}...")
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            encoder_path, local_files_only=True, trust_remote_code=True, use_fast=True
+        t0 = time.time()
+
+        # Create XLMREncoder with load_pretrained_weights=False
+        # We load the actual weights from our checkpoint separately
+        self.encoder_wrapper = XLMREncoder(
+            encoder_path, load_pretrained_weights=False, local_files_only=True
         )
 
+        # Pre-warm GPFS for checkpoint
         print("Pre-warming GPFS...")
         t0 = time.time()
         with open(ckpt_path, 'rb') as f:
@@ -100,7 +105,7 @@ class DirectSSACOMET:
         print(f"  Checkpoint loaded in {time.time()-t0:.1f}s")
         print(f"  Checkpoint keys: {len(state_dict)}")
 
-        # Load encoder config
+        # Load encoder weights from checkpoint
         config = AutoConfig.from_pretrained(encoder_path, local_files_only=True)
         config.output_hidden_states = True
 
@@ -135,7 +140,6 @@ class DirectSSACOMET:
             device=device
         )
 
-        # Load layer attention weights
         attn_sd = {}
         for k, v in state_dict.items():
             if "layerwise_attention" in k:
@@ -145,7 +149,6 @@ class DirectSSACOMET:
         self.layer_attn.to(device)
         self.layer_attn.eval()
 
-        # Build head
         hidden_sizes = hparams.get("hidden_sizes", [3072, 1024])
         dropout = hparams.get("dropout", 0.1)
         activations = hparams.get("activations", "Tanh")
@@ -160,10 +163,9 @@ class DirectSSACOMET:
         head_sd = {}
         for k, v in state_dict.items():
             if k.startswith("estimator."):
-                kk = k[10:]  # "estimator.ff.0.weight" -> "ff.0.weight"
-                # Strip "ff." prefix too since nn.Sequential uses "0.weight", "0.bias", etc.
+                kk = k[10:]
                 if kk.startswith("ff."):
-                    kk = kk[3:]  # "ff.0.weight" -> "0.weight"
+                    kk = kk[3:]
                 head_sd[kk] = v
         missing_h, _ = self.head.load_state_dict(head_sd, strict=False)
         self.head.to(device)
@@ -171,11 +173,11 @@ class DirectSSACOMET:
 
         self.pool = hparams.get("pool", "avg")
         print(f"  Pool: {self.pool}")
+        print(f"  Missing layer attn keys: {missing_la}")
+        print(f"  Missing head keys: {missing_h}")
 
-        # Print diagnostics
         weights = torch.cat([p.detach().cpu() for p in self.layer_attn.scalar_parameters]).numpy()
         print(f"  Layer weights (first 5): {weights[:5].tolist()}")
-        print(f"  Layer weights non-zero: {np.count_nonzero(weights)}")
 
     def predict_batch(self, samples: List[Dict], batch_size: int = 8) -> np.ndarray:
         import torch
@@ -187,29 +189,21 @@ class DirectSSACOMET:
                 batch = samples[i:i + batch_size]
                 n = len(batch)
 
-                # Build 3 inputs: (mt, src), (mt, ref), (mt, src, ref)
                 mt_texts = [s["mt"] for s in batch]
                 src_texts = [s["src"] for s in batch]
                 ref_texts = [s["ref"] for s in batch]
 
-                inputs = []
-
+                # Use comet's prepare_sample + concat_sequences
                 # Input 1: mt + src
-                enc1 = self._build_concat_input(mt_texts, src_texts, None)
-                inputs.append(enc1)
-
+                enc1 = self._build_input_comet(mt_texts, src_texts, None)
                 # Input 2: mt + ref
-                enc2 = self._build_concat_input(mt_texts, ref_texts, None)
-                inputs.append(enc2)
-
+                enc2 = self._build_input_comet(mt_texts, ref_texts, None)
                 # Input 3: mt + src + ref
-                enc3 = self._build_concat_input(mt_texts, src_texts, ref_texts)
-                inputs.append(enc3)
+                enc3 = self._build_input_comet(mt_texts, src_texts, ref_texts)
 
-                # Score each input
-                s1 = self._score_input(inputs[0])
-                s2 = self._score_input(inputs[1])
-                s3 = self._score_input(inputs[2])
+                s1 = self._score_input(enc1)
+                s2 = self._score_input(enc2)
+                s3 = self._score_input(enc3)
                 batch_scores = (s1 + s2 + s3) / 3
                 all_scores.extend(batch_scores.cpu().numpy().tolist())
 
@@ -218,23 +212,38 @@ class DirectSSACOMET:
                     print(f"    Debug: s2={[f'{x:.3f}' for x in s2.cpu().numpy()[:3]]}")
                     print(f"    Debug: s3={[f'{x:.3f}' for x in s3.cpu().numpy()[:3]]}")
                     print(f"    Debug: combined={[f'{x:.3f}' for x in batch_scores.cpu().numpy()[:5]]}")
-                    print(f"    Debug: enc1 seq_lens={[enc1['attention_mask'][j].sum().item() for j in range(min(3, n))]}")
-                    print(f"    Debug: enc2 seq_lens={[enc2['attention_mask'][j].sum().item() for j in range(min(3, n))]}")
-                    print(f"    Debug: enc3 seq_lens={[enc3['attention_mask'][j].sum().item() for j in range(min(3, n))]}")
+                    print(f"    Debug: enc1 shape={[enc1['input_ids'].shape[1] for _ in range(min(3, n))]}")
 
         return np.array(all_scores)
+
+    def _build_input_comet(self, mt_texts, seg_texts, seg2_texts):
+        """Use comet library's prepare_sample + concat_sequences for correct formatting."""
+        import torch
+
+        # prepare_sample with max_length = max_positions - 2 = 512 - 2 = 510
+        prep_mt = self.encoder_wrapper.prepare_sample(mt_texts)
+        prep_seg = self.encoder_wrapper.prepare_sample(seg_texts)
+
+        if seg2_texts is not None:
+            prep_seg2 = self.encoder_wrapper.prepare_sample(seg2_texts)
+            combined = self.encoder_wrapper.concat_sequences([prep_mt, prep_seg, prep_seg2])
+        else:
+            combined = self.encoder_wrapper.concat_sequences([prep_mt, prep_seg])
+
+        return {
+            "input_ids": combined["input_ids"].to(self.device),
+            "attention_mask": combined["attention_mask"].long().to(self.device),
+        }
 
     def _score_input(self, enc_input):
         import torch
         outputs = self.encoder(**enc_input, output_hidden_states=True)
-        if hasattr(outputs, 'intermediate_hidden_states'):
-            layers = outputs.intermediate_hidden_states
-        elif hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
-            layers = outputs.hidden_states
+        if hasattr(outputs, 'hidden_states') and outputs.hidden_states is not None:
+            layers = list(outputs.hidden_states)
         else:
             layers = [outputs.last_hidden_state]
 
-        emb = self.layer_attn(list(layers), enc_input["attention_mask"])
+        emb = self.layer_attn(layers, enc_input["attention_mask"])
 
         if self.pool == "cls":
             pooled = emb[:, 0, :]
@@ -243,65 +252,6 @@ class DirectSSACOMET:
             pooled = (emb * mask).sum(1) / mask.sum(1).clamp(min=1)
 
         return self.head(pooled)
-
-    def _build_concat_input(self, mt_texts, seg_texts, seg2_texts):
-        import torch
-
-        sep_id = self.tokenizer.sep_token_id
-        pad_id = self.tokenizer.pad_token_id
-        cls_id = self.tokenizer.cls_token_id
-
-        # Tokenize each segment with max_length=510, add_special_tokens=True
-        # This produces: [CLS] + content_ids + [SEP]
-        enc_mt = self.tokenizer(
-            mt_texts, padding=True, truncation=True, max_length=510, add_special_tokens=True
-        )
-        enc_seg = self.tokenizer(
-            seg_texts, padding=True, truncation=True, max_length=510, add_special_tokens=True
-        )
-
-        batch_size = len(mt_texts)
-        all_ids = []
-        all_mask = []
-
-        if seg2_texts is not None:
-            enc_seg2 = self.tokenizer(
-                seg2_texts, padding=True, truncation=True, max_length=510, add_special_tokens=True
-            )
-            for i in range(batch_size):
-                # concat_sequences strips [CLS] and [SEP] from each input with [1:-1]
-                # then calls build_inputs_with_special_tokens(sequence[1:-1], new_segment[1:-1])
-                # For XLM-R, build_inputs_with_special_tokens adds [CLS] + seq1 + [SEP][SEP] + seq2 + [SEP]
-                mt_stripped = enc_mt["input_ids"][i][1:-1]   # strip [CLS] and [SEP]
-                src_stripped = enc_seg["input_ids"][i][1:-1]
-                ref_stripped = enc_seg2["input_ids"][i][1:-1]
-                # First concatenation: mt + src
-                pair1 = [cls_id] + mt_stripped + [sep_id, sep_id] + src_stripped + [sep_id]
-                # Second concatenation: pair1[1:-1] + ref
-                combined = [cls_id] + pair1[1:-1] + [sep_id, sep_id] + ref_stripped + [sep_id]
-                if len(combined) > 512:
-                    combined = combined[:512]
-                length = len(combined)
-                pad_len = 512 - length
-                all_ids.append(combined + [pad_id] * pad_len)
-                all_mask.append([1] * length + [0] * pad_len)
-        else:
-            for i in range(batch_size):
-                mt_stripped = enc_mt["input_ids"][i][1:-1]
-                seg_stripped = enc_seg["input_ids"][i][1:-1]
-                # build_inputs_with_special_tokens: [CLS] + mt + [SEP][SEP] + seg + [SEP]
-                combined = [cls_id] + mt_stripped + [sep_id, sep_id] + seg_stripped + [sep_id]
-                if len(combined) > 512:
-                    combined = combined[:512]
-                length = len(combined)
-                pad_len = 512 - length
-                all_ids.append(combined + [pad_id] * pad_len)
-                all_mask.append([1] * length + [0] * pad_len)
-
-        return {
-            "input_ids": torch.tensor(all_ids, dtype=torch.long).to(self.device),
-            "attention_mask": torch.tensor(all_mask, dtype=torch.long).to(self.device),
-        }
 
 
 class LayerwiseAttention(nn.Module):
@@ -312,6 +262,12 @@ class LayerwiseAttention(nn.Module):
         self.num_layers = num_layers
         self.layer_norm = layer_norm
         self.device = device
+
+        try:
+            from entmax import Sparsemax as _Sparsemax
+            _SPARSEMAX_AVAILABLE = True
+        except ImportError:
+            _SPARSEMAX_AVAILABLE = False
 
         if layer_transformation == "sparsemax":
             self.transform_fn = self._sparsemax
@@ -325,11 +281,9 @@ class LayerwiseAttention(nn.Module):
         self.gamma = nn.Parameter(torch.tensor([1.0], dtype=torch.float32), requires_grad=False)
 
     def _sparsemax(self, X, dim=-1):
-        # Use entmax Sparsemax (alpha=2 entmax)
-        if _SPARSEMAX_AVAILABLE:
+        if '_SPARSEMAX_AVAILABLE' in globals() and _SPARSEMAX_AVAILABLE:
             sparsemax_fn = _Sparsemax(dim=dim)
             return sparsemax_fn(X)
-        # Fallback: softmax-based approximation
         return torch.softmax(X, dim=dim)
 
     def _layer_norm(self, tensor, mask):
@@ -349,9 +303,6 @@ class LayerwiseAttention(nn.Module):
 
     def forward(self, tensors, mask):
         import torch
-        if len(tensors) != self.num_layers:
-            raise ValueError(f"Expected {self.num_layers} tensors, got {len(tensors)}")
-
         weights = torch.cat([p for p in self.scalar_parameters])
         normed_weights = self.transform_fn(weights, dim=0)
 
@@ -367,6 +318,7 @@ class LayerwiseAttention(nn.Module):
 class CometHead(nn.Module):
     def __init__(self, in_dim, hidden_sizes, activations, dropout, device):
         super().__init__()
+        import torch.nn as nn
         self.device = device
         layers = []
         dim = in_dim
@@ -395,7 +347,7 @@ def main():
     else:
         print("WARNING: CUDA not available, using CPU")
 
-    model = DirectSSACOMET(CKPT_PATH, ENCODER_PATH, device)
+    model = DirectSSACOMETv3(CKPT_PATH, ENCODER_PATH, device)
 
     all_results = {}
     for lp in LPS:
