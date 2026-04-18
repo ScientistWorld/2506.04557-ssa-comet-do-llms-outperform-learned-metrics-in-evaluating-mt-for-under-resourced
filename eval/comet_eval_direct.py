@@ -218,6 +218,9 @@ class DirectSSACOMET:
                     print(f"    Debug: s2={[f'{x:.3f}' for x in s2.cpu().numpy()[:3]]}")
                     print(f"    Debug: s3={[f'{x:.3f}' for x in s3.cpu().numpy()[:3]]}")
                     print(f"    Debug: combined={[f'{x:.3f}' for x in batch_scores.cpu().numpy()[:5]]}")
+                    print(f"    Debug: enc1 seq_lens={[enc1['attention_mask'][j].sum().item() for j in range(min(3, n))]}")
+                    print(f"    Debug: enc2 seq_lens={[enc2['attention_mask'][j].sum().item() for j in range(min(3, n))]}")
+                    print(f"    Debug: enc3 seq_lens={[enc3['attention_mask'][j].sum().item() for j in range(min(3, n))]}")
 
         return np.array(all_scores)
 
@@ -246,6 +249,7 @@ class DirectSSACOMET:
 
         sep_id = self.tokenizer.sep_token_id
         pad_id = self.tokenizer.pad_token_id
+        cls_id = self.tokenizer.cls_token_id
 
         enc_mt = self.tokenizer(
             mt_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
@@ -263,10 +267,10 @@ class DirectSSACOMET:
                 seg2_texts, padding=False, truncation=True, max_length=510, add_special_tokens=False
             )
             for i in range(batch_size):
-                mt_ids = [self.tokenizer.cls_token_id] + enc_mt["input_ids"][i] + [sep_id]
-                seg_ids = enc_seg["input_ids"][i] + [sep_id]
-                seg2_ids = enc_seg2["input_ids"][i] + [sep_id]
-                combined = mt_ids + seg_ids + seg2_ids
+                mt_ids = enc_mt["input_ids"][i]
+                seg_ids = enc_seg["input_ids"][i]
+                seg2_ids = enc_seg2["input_ids"][i]
+                combined = [cls_id] + mt_ids + [sep_id] + seg_ids + [sep_id] + seg2_ids + [sep_id]
                 if len(combined) > 512:
                     combined = combined[:511] + [sep_id]
                 length = len(combined)
@@ -275,9 +279,9 @@ class DirectSSACOMET:
                 all_mask.append([1] * length + [0] * pad_len)
         else:
             for i in range(batch_size):
-                mt_ids = [self.tokenizer.cls_token_id] + enc_mt["input_ids"][i] + [sep_id]
-                seg_ids = enc_seg["input_ids"][i] + [sep_id]
-                combined = mt_ids + seg_ids
+                mt_ids = enc_mt["input_ids"][i]
+                seg_ids = enc_seg["input_ids"][i]
+                combined = [cls_id] + mt_ids + [sep_id] + seg_ids + [sep_id]
                 if len(combined) > 512:
                     combined = combined[:511] + [sep_id]
                 length = len(combined)
