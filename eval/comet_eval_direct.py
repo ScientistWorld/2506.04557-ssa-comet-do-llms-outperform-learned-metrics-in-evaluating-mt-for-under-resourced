@@ -270,9 +270,10 @@ class DirectSSACOMET:
                 mt_ids = enc_mt["input_ids"][i]
                 seg_ids = enc_seg["input_ids"][i]
                 seg2_ids = enc_seg2["input_ids"][i]
-                combined = [cls_id] + mt_ids + [sep_id] + seg_ids + [sep_id] + seg2_ids + [sep_id]
+                # Format: [CLS] mt [SEP][SEP] seg [SEP][SEP] seg2 [SEP]
+                combined = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id, sep_id] + seg2_ids + [sep_id]
                 if len(combined) > 512:
-                    combined = combined[:511] + [sep_id]
+                    combined = combined[:512]
                 length = len(combined)
                 pad_len = 512 - length
                 all_ids.append(combined + [pad_id] * pad_len)
@@ -281,9 +282,10 @@ class DirectSSACOMET:
             for i in range(batch_size):
                 mt_ids = enc_mt["input_ids"][i]
                 seg_ids = enc_seg["input_ids"][i]
-                combined = [cls_id] + mt_ids + [sep_id] + seg_ids + [sep_id]
+                # Format: [CLS] mt [SEP][SEP] seg [SEP]
+                combined = [cls_id] + mt_ids + [sep_id, sep_id] + seg_ids + [sep_id]
                 if len(combined) > 512:
-                    combined = combined[:511] + [sep_id]
+                    combined = combined[:512]
                 length = len(combined)
                 pad_len = 512 - length
                 all_ids.append(combined + [pad_id] * pad_len)

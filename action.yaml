@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "FIXED sequence format: [CLS] mt [SEP] seg [SEP] (seg2 [SEP]). Previous format was [CLS] mt [SEP] + [SEP] = wrong sep placements. Sequence length debug now printed. Previous Spearman=-0.011, hopefully now closer to 0.639."
+notes: "FIXED double [SEP] separators per comet library: [CLS] mt [SEP][SEP] seg [SEP] for 2-input, [SEP][SEP] between all segments for 3-input. Previous had single [SEP]. Using tokenizer.build_inputs_with_special_tokens behavior. Also fixed truncation: trunc[:512] not trunc[:511]+sep."
