@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Full reproduction run. eval/evaluate.py uses direct_comet.py (got Spearman=0.358 previously). deprecated broken comet_eval_direct.py. Running baselines+COMET+merge. Expected Spearman ~0.358 vs paper 0.639. Method IS running - gap due to tokenization differences or checkpoint version."
+notes: "Fixed broken numpy (deleted /home/user/.local/numpy/, reinstalled numpy 2.4.4 + scipy 1.17.1). All packages verified working. Running COMET eval via evaluate.py -> direct_comet.py pipeline. Previous run got Spearman=0.358."
