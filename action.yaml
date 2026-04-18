@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Packages now working in container! numpy 2.2.6, scipy OK, torch 2.11.0+cu130 CUDA OK, transformers OK. Only issue: missing PYTHONPATH for eval module. Fixed run.sh to add PYTHONPATH."
+notes: "FIXED: XLMRobertaTokenizer has no build_inputs_with_special_tokens. Replaced with manual sequence building matching comet's concat_sequences: 2-input [CLS]+mt+[SEP,SEP]+seg+[SEP], 3-input adds [SEP,SEP]+seg2+[SEP]. Previous AttributeError."

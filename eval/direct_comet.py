@@ -487,25 +487,18 @@ class DirectComet:
                             seg2_ids = seg2_enc["input_ids"][j][:seg2_len].tolist()
                             seg2_content = seg2_ids[1:-1]
 
-                        # Build sequence using tokenizer's build_inputs_with_special_tokens
-                        # This matches comet's concat_sequences exactly
+                        # Build sequence manually (build_inputs_with_special_tokens not available on XLMRobertaTokenizer)
+                        # For XLMR: [CLS] + content + [SEP][SEP] + content + [SEP]
+                        # Two-step for 3 inputs: first pair then concatenate with third
                         if seg2_enc is not None:
                             # 3-input: two-step concatenation
-                            seq1 = self.tokenizer.build_inputs_with_special_tokens(
-                                mt_content, seg_content
-                            )
-                            # seq1 = [CLS] + mt_content + [SEP,SEP] + seg_content + [SEP]
-                            # Now concatenate with seg2
-                            seq2 = self.tokenizer.build_inputs_with_special_tokens(
-                                seq1[1:-1],  # strip CLS and last SEP
-                                seg2_content
-                            )
-                            seq = seq2
+                            # Step 1: [CLS] + mt + [SEP][SEP] + seg + [SEP]
+                            seq1 = [cls_id] + mt_content + [sep_id, sep_id] + seg_content + [sep_id]
+                            # Step 2: strip CLS/SEP from pair1, add seg2 with [SEP][SEP] + seg2 + [SEP]
+                            seq = seq1[:-1] + [sep_id, sep_id] + seg2_content + [sep_id]
                         else:
-                            # 2-input: single concatenation
-                            seq = self.tokenizer.build_inputs_with_special_tokens(
-                                mt_content, seg_content
-                            )
+                            # 2-input: [CLS] + mt + [SEP][SEP] + seg + [SEP]
+                            seq = [cls_id] + mt_content + [sep_id, sep_id] + seg_content + [sep_id]
 
                         # Truncate to self.max_positions (512), matching comet's concat_sequences.
                         # The comet library truncates after concatenation: new_sequence[:self.max_positions]
