@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Rewrote setup.sh to use uv pip install --system. Container has clean Ubuntu base with uv available. setup.sh intercepts pip->uv. Should fix package import failures in container. Previous jobs failed due to broken pip on host."
+notes: "Packages now working in container! numpy 2.2.6, scipy OK, torch 2.11.0+cu130 CUDA OK, transformers OK. Only issue: missing PYTHONPATH for eval module. Fixed run.sh to add PYTHONPATH."
