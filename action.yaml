@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "MAJOR REFACTOR: Now using comet library's XLMREncoder.prepare_sample + concat_sequences for correct tokenization (instead of manual separator logic). Loads AfroXLMR from checkpoint separately. Should give exact same tokenization as original comet library. Previous attempts with manual sep logic got Spearman=-0.021. If still wrong, root cause is elsewhere."
+notes: "Comet library import failed (missing fsspec.core). Reimplemented XLMRTokenizerWrapper that exactly replicates comet's prepare_sample + concat_sequences logic from source code. Self-contained - no comet imports. Previous crash was exit=1."
