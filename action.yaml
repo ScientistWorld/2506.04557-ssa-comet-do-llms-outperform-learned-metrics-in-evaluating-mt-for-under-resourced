@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Root fs full (64M). Created venv at /home/user/venv with all packages. Using venv Python to bypass broken system Python. Previous jobs failed due to package import errors. Running minimal_eval.py -> direct_comet.py."
+notes: "Rewrote setup.sh to use uv pip install --system. Container has clean Ubuntu base with uv available. setup.sh intercepts pip->uv. Should fix package import failures in container. Previous jobs failed due to broken pip on host."
