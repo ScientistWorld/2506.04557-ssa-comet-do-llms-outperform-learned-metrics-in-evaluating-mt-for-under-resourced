@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Using comet library with local HF model copy. unbabel-comet installed in container. Official COMET tokenization should match paper's 0.639."
+notes: "pool=cls=0.358, pool=avg+layer_norm=0.182. Both far from 0.639. Root cause likely tokenization or concat sequence differences between direct_comet and official COMET."
