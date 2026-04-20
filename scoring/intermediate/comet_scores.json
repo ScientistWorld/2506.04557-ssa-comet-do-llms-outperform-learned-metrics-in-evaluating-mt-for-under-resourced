@@ -4,63 +4,63 @@
       "results": {
         "ssa_comet_eng-amh": {
           "type": "proposed",
-          "spearman_r": 0.3754862499266669,
-          "pearson_r": 0.3914483138802445
+          "spearman_r": -0.09894079440163338,
+          "pearson_r": -0.07644745328724373
         },
         "ssa_comet_eng-hau": {
           "type": "proposed",
-          "spearman_r": 0.19379161158774588,
-          "pearson_r": 0.20512047006008882
+          "spearman_r": -0.0738379278036237,
+          "pearson_r": -0.06500529036450614
         },
         "ssa_comet_eng-kik": {
           "type": "proposed",
-          "spearman_r": 0.5199822942951384,
-          "pearson_r": 0.47318702405597046
+          "spearman_r": 0.05851263949531115,
+          "pearson_r": 0.05323134300276143
         },
         "ssa_comet_eng-kin": {
           "type": "proposed",
-          "spearman_r": 0.42638031902518936,
-          "pearson_r": 0.6783107789888407
+          "spearman_r": -0.0546915729935063,
+          "pearson_r": -0.016009616857648686
         },
         "ssa_comet_eng-luo": {
           "type": "proposed",
-          "spearman_r": 0.4516398237478967,
-          "pearson_r": 0.4399297915537176
+          "spearman_r": -0.04370517437497925,
+          "pearson_r": -0.041827499130310614
         },
         "ssa_comet_eng-twi": {
           "type": "proposed",
-          "spearman_r": 0.46008785531984553,
-          "pearson_r": 0.6000260141118194
+          "spearman_r": -0.04047248061287704,
+          "pearson_r": -0.06831213072090764
         },
         "ssa_comet_eng-yor": {
           "type": "proposed",
-          "spearman_r": 0.30237991058499347,
-          "pearson_r": 0.32616872030799127
+          "spearman_r": 0.18738677550915955,
+          "pearson_r": 0.23413670674817344
         },
         "ssa_comet_fra-ewe": {
           "type": "proposed",
-          "spearman_r": 0.3924958371778705,
-          "pearson_r": 0.3950695761527544
+          "spearman_r": 0.02650125532841268,
+          "pearson_r": 0.038415920539994444
         },
         "ssa_comet_fra-wol": {
           "type": "proposed",
-          "spearman_r": 0.19937625319788269,
-          "pearson_r": 0.19760881834123956
+          "spearman_r": 0.07807106106231403,
+          "pearson_r": 0.06547220736340066
         },
         "ssa_comet_por-vmw": {
           "type": "proposed",
-          "spearman_r": 0.03589999610738827,
-          "pearson_r": 0.049355857823881376
+          "spearman_r": -0.02010770475980516,
+          "pearson_r": -0.022912865305076812
         },
         "ssa_comet_por-nya": {
           "type": "proposed",
-          "spearman_r": 0.5851620649044601,
-          "pearson_r": 0.7472700410468636
+          "spearman_r": -0.38852718756970106,
+          "pearson_r": -0.45439424643799253
         },
         "ssa_comet_mtl": {
           "type": "proposed",
-          "spearman_r": 0.35842565598864345,
-          "pearson_r": 0.4094086733021283
+          "spearman_r": -0.033619191920084404,
+          "pearson_r": -0.032150265859032384
         }
       }
     }
