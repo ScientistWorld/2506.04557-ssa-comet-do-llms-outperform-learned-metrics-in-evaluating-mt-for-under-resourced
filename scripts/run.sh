@@ -10,6 +10,7 @@ echo "PyTorch: $(python3 -c 'import torch; print(torch.__version__, torch.cuda.i
 export PYTHONPATH="/home/user:$PYTHONPATH"
 export HF_HOME="/home/user/shared/hf_cache"
 export TRANSFORMERS_CACHE="/home/user/shared/hf_cache"
+export HF_HUB_OFFLINE=1
 
 echo "Running evaluation with comet library..."
 python3 /home/user/eval/comet_eval.py 2>&1

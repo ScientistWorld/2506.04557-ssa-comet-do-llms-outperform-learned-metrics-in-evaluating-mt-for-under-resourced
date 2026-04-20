@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """
-Evaluation using unbabel-comet library with offline encoder loading.
-Monkey-patches HuggingFace hub to use cached encoder.
+Evaluation using unbabel-comet library with offline mode.
 """
 import sys, json, os, time, numpy as np
 from scipy.stats import spearmanr, pearsonr
@@ -9,82 +8,8 @@ from scipy.stats import spearmanr, pearsonr
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
-os.environ['HF_HUB_OFFLINE'] = '1'  # Force offline mode
+os.environ['HF_HUB_OFFLINE'] = '1'
 
-# Monkey-patch huggingface_hub to return cached content
-import huggingface_hub
-_orig_file_download = huggingface_hub.hub_http_url
-_orig_snapshot_download = huggingface_hub.snapshot_download
-
-# Patchhf_hub_download to use local path
-_orig_hub_download = getattr(huggingface_hub, 'hf_hub_download', None)
-_orig_from_pretrained = None
-
-from transformers import AutoModel, AutoTokenizer, AutoConfig
-
-# Patch AutoModel.from_pretrained to bypass download attempts
-_orig_auto_from_pretrained = AutoModel.from_pretrained
-
-def _patched_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
-    """Load from local path if available, else raise."""
-    local_path = pretrained_model_name_or_path
-    if os.path.isdir(local_path):
-        kwargs.setdefault('local_files_only', True)
-        kwargs.setdefault('trust_remote_code', True)
-        return _orig_auto_from_pretrained(cls, local_path, *args, **kwargs)
-    # Try HF_HOME path
-    hf_home = os.environ.get('HF_HOME', '/root/.cache/huggingface')
-    candidate = os.path.join(hf_home, 'models--' + pretrained_model_name_or_path.replace('/', '--'), 'snapshots')
-    if os.path.isdir(candidate):
-        # Find the snapshot dir
-        for snap in os.listdir(candidate):
-            snap_path = os.path.join(candidate, snap)
-            if os.path.isdir(snap_path):
-                kwargs.setdefault('local_files_only', True)
-                kwargs.setdefault('trust_remote_code', True)
-                return _orig_auto_from_pretrained(cls, snap_path, *args, **kwargs)
-    return _orig_auto_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
-
-AutoModel.from_pretrained = classmethod(_patched_from_pretrained.__func__)
-
-# Also patch AutoTokenizer
-_orig_tok_from_pretrained = AutoTokenizer.from_pretrained
-def _patched_tok_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
-    local_path = pretrained_model_name_or_path
-    if os.path.isdir(local_path):
-        kwargs.setdefault('local_files_only', True)
-        return _orig_tok_from_pretrained(cls, local_path, *args, **kwargs)
-    hf_home = os.environ.get('HF_HOME', '/root/.cache/huggingface')
-    candidate = os.path.join(hf_home, 'models--' + pretrained_model_name_or_path.replace('/', '--'), 'snapshots')
-    if os.path.isdir(candidate):
-        for snap in os.listdir(candidate):
-            snap_path = os.path.join(candidate, snap)
-            if os.path.isdir(snap_path):
-                kwargs.setdefault('local_files_only', True)
-                return _orig_tok_from_pretrained(cls, snap_path, *args, **kwargs)
-    return _orig_tok_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
-AutoTokenizer.from_pretrained = classmethod(_patched_tok_from_pretrained.__func__)
-
-# Patch AutoConfig too
-_orig_config_from_pretrained = AutoConfig.from_pretrained
-def _patched_config_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
-    if os.path.isdir(pretrained_model_name_or_path):
-        kwargs.setdefault('local_files_only', True)
-        return _orig_config_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
-    hf_home = os.environ.get('HF_HOME', '/root/.cache/huggingface')
-    candidate = os.path.join(hf_home, 'models--' + pretrained_model_name_or_path.replace('/', '--'), 'snapshots')
-    if os.path.isdir(candidate):
-        for snap in os.listdir(candidate):
-            snap_path = os.path.join(candidate, snap)
-            if os.path.isdir(snap_path):
-                kwargs.setdefault('local_files_only', True)
-                return _orig_config_from_pretrained(cls, snap_path, *args, **kwargs)
-    return _orig_config_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
-AutoConfig.from_pretrained = classmethod(_patched_config_from_pretrained.__func__)
-
-print("Monkey-patched HuggingFace for offline loading")
-
-# Now import comet
 from comet import load_from_checkpoint
 from eval.data_loader import load_ssa_mte_test
 from eval.baseline_metrics import compute_bleu, compute_chrf
@@ -156,7 +81,7 @@ def main():
     else:
         print("WARNING: CUDA not available, using CPU")
 
-    print("Loading SSA-COMET model via comet library (offline)...")
+    print("Loading SSA-COMET model via comet library (offline mode)...")
     try:
         model = load_from_checkpoint(CKPT)
         model.to(device)
