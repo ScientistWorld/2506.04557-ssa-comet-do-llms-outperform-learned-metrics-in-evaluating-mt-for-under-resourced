@@ -558,10 +558,10 @@ class DirectComet:
                         raise RuntimeError(f"Head forward failed: {e}") from e
                     return result
 
-                # Note: pool=cls matches prior working results (0.358 Spearman)
-                s1 = encode_and_score(enc_mt_src, pool="cls")
-                s2 = encode_and_score(enc_mt_ref, pool="cls")
-                s3 = encode_and_score(enc_full, pool="cls")
+                # Use pool=avg and layer_norm=True matching checkpoint hp
+                s1 = encode_and_score(enc_mt_src, pool="avg")
+                s2 = encode_and_score(enc_mt_ref, pool="avg")
+                s3 = encode_and_score(enc_full, pool="avg")
                 batch_scores = (s1 + s2 + s3) / 3
 
                 all_scores.extend(batch_scores.cpu().numpy().tolist())
