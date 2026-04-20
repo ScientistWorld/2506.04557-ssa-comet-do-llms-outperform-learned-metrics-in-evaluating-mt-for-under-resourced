@@ -337,6 +337,8 @@ class DirectComet:
         self.head.eval()
         self.layer_attn.to(device)
         self.layer_attn.eval()
+        self.pool = hparams.get("pool", "cls")  # avg or cls
+        print(f"  Pooling: {self.pool}")
 
         # Verify layer weights loaded correctly
         actual_weights = torch.cat([p.detach().cpu() for p in self.layer_attn.scalar_parameters]).numpy()
@@ -559,9 +561,10 @@ class DirectComet:
                     return result
 
                 # Score each input and mean (matching comet library: loss = sum, but predict = mean of 3 scores)
-                s1 = encode_and_score(enc_mt_src)
-                s2 = encode_and_score(enc_mt_ref)
-                s3 = encode_and_score(enc_full)
+                # Use avg pooling matching the checkpoint's pool setting
+                s1 = encode_and_score(enc_mt_src, pool=self.pool)
+                s2 = encode_and_score(enc_mt_ref, pool=self.pool)
+                s3 = encode_and_score(enc_full, pool=self.pool)
                 batch_scores = (s1 + s2 + s3) / 3
 
                 all_scores.extend(batch_scores.cpu().numpy().tolist())

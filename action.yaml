@@ -1,6 +1,8 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: done
+action: submit
+gpus: 1
+test: false
 milestone: method_runs
-notes: "method_runs achieved: SSA-COMET runs end-to-end (Avg Spearman=0.358, paper 0.639). All 11 LPs evaluated. Tokenization fixed, model loads correctly, inference works. Gap due to tokenization format vs comet library. Environment is usable."
+notes: "GPU evaluation: all 11 LPs with local checkpoint (AfroXLMR 76L + SSA-COMET-MTL). Target: verify Spearman ~0.358 from Job #7. Tokenization uses 3-input MTL format."
