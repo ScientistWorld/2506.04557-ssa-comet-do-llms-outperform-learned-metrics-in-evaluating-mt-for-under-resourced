@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "GPU eval using unbabel-comet library directly (comet_eval.py). Reverted direct_comet cls pooling, using comet library to get accurate MTL results."
+notes: "GPU eval with comet library + HF model. Setup now includes unbabel-comet. Container will have comet library installed."
