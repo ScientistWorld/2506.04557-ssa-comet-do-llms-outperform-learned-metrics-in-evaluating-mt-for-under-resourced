@@ -12,6 +12,6 @@ export HF_HOME="/home/user/shared/hf_cache"
 export TRANSFORMERS_CACHE="/home/user/shared/hf_cache"
 export HF_HUB_OFFLINE=1
 
-echo "Running evaluation with direct COMET..."
-python3 /home/user/eval/minimal_eval.py 2>&1
+echo "Running evaluation with comet library..."
+python3 /home/user/eval/comet_eval.py 2>&1
 echo "Exit code: $?"
