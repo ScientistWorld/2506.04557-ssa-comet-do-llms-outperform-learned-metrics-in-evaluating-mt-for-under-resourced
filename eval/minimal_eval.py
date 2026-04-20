@@ -18,7 +18,7 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
 device = "cuda" if torch.cuda.is_available() else "cpu"
 print(f"Loading model on {device}...")
 
-ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/hf_model.ckpt'
+ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
 enc = '/home/user/checkpoints/afro_xlmr'
 model = DirectComet(enc, ckpt, device=device)
 
