@@ -7,18 +7,17 @@ set -e
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
-# Use uv to install packages (works when pip is broken)
-echo "Installing Python packages via uv..."
-uv pip install --system \
+# Use uv to upgrade packages (system Python has old PyTorch/transformers)
+echo "Installing/upgrading Python packages via uv..."
+uv pip install --system --upgrade \
+    "torch>=2.0.0" \
+    "transformers>=4.40.0" \
     numpy \
     scipy \
-    torch \
-    transformers \
     sentencepiece \
     sacrebleu \
     entmax \
     safetensors \
-    unbabel-comet \
     huggingface-hub \
     2>&1 | tail -5
 
@@ -28,6 +27,5 @@ python3 -c "import torch; print('torch:', torch.__version__, '| CUDA:', torch.cu
 python3 -c "import scipy; print('scipy:', scipy.__version__)"
 python3 -c "import sacrebleu; print('sacrebleu:', sacrebleu.__version__)"
 python3 -c "import transformers; print('transformers:', transformers.__version__)"
-python3 -c "import comet; print('comet:', comet.__version__)"
 
 echo "=== Setup complete ==="
