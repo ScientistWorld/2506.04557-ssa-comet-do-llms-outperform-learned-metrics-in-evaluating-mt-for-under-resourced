@@ -26,6 +26,24 @@
       "chrf_spearman": 0.5993667572328095,
       "chrf_pearson": 0.586318267451651,
       "n_samples": 1172
+    },
+    "eng-kin": {
+      "spearman_r": 0.5829423028998569,
+      "pearson_r": 0.7824697980155676,
+      "bleu_spearman": 0.3920152404036249,
+      "bleu_pearson": 0.34696464664864707,
+      "chrf_spearman": 0.45903889051557706,
+      "chrf_pearson": 0.4998229418610939,
+      "n_samples": 1210
+    },
+    "eng-luo": {
+      "spearman_r": 0.767354234759536,
+      "pearson_r": 0.7614861221998263,
+      "bleu_spearman": 0.4652237313930838,
+      "bleu_pearson": 0.40791774105477857,
+      "chrf_spearman": 0.6118138177695758,
+      "chrf_pearson": 0.5903325718058542,
+      "n_samples": 1199
     }
   }
 }
