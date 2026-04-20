@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
 Evaluation using unbabel-comet library with offline mode.
+Uses venv Python 3.12 with transformers 4.57 (supports tokenizer.json).
 """
 import sys, json, os, time, numpy as np
 from scipy.stats import spearmanr, pearsonr
@@ -9,6 +10,35 @@ sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
 os.environ['HF_HUB_OFFLINE'] = '1'
+
+import torch
+from transformers import XLMRobertaTokenizerFast, XLMRobertaModel, XLMRobertaConfig
+
+# COMET model uses encoder_model="XLM-RoBERTa" but hparams say "Davlan/afro-xlmr-large-114L"
+# We only have 76L in cache, use that instead
+AFRO_XLMR_PATH = "/home/user/shared/hf_cache/models--Davlan--afro-xlmr-large-76L/snapshots/14a5ee38911f7f9992cf7a1c5fcd1588d9d14319"
+
+# Load tokenizer and model once
+print("Loading tokenizer from cache...")
+tokenizer = XLMRobertaTokenizerFast.from_pretrained(AFRO_XLMR_PATH, local_files_only=True)
+print(f"Tokenizer loaded: {type(tokenizer).__name__}")
+
+print("Loading encoder model from cache...")
+encoder_model = XLMRobertaModel.from_pretrained(AFRO_XLMR_PATH, add_pooling_layer=False, local_files_only=True)
+encoder_model.encoder.output_hidden_states = True
+print(f"Encoder model loaded: {type(encoder_model).__name__}")
+
+# Patch COMET's XLMREncoder to use pre-loaded tokenizer/model
+import comet.encoders.xlmr as xlmr_mod
+_orig_xlmr_init = xlmr_mod.XLMREncoder.__init__
+
+def _patched_xlmr_init(self, pretrained_model, load_pretrained_weights=True, local_files_only=False):
+    super(xlmr_mod.Encoder, self).__init__()  # Initialize parent class
+    # Use pre-loaded tokenizer and model instead of from_pretrained
+    self.tokenizer = tokenizer
+    self.model = encoder_model
+    self.model.encoder.output_hidden_states = True
+xlmr_mod.XLMREncoder.__init__ = _patched_xlmr_init
 
 from comet import load_from_checkpoint
 from eval.data_loader import load_ssa_mte_test
