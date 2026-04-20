@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "GPU eval with comet library + HF model. Setup now includes unbabel-comet. Container will have comet library installed."
+notes: "Reverted to direct_comet.py with HF model paths. HF ssa-comet-mtl-final + AfroXLMR-76L encoder. Previous job failed."
