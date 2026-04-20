@@ -21,7 +21,7 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
 INTERMEDIATE_FILE = "/home/user/scoring/intermediate/comet_checkpoint_direct.json"
 FINAL_FILE = "/home/user/scoring/scores.json"
 
-CKPT = "/home/user/shared/hf_cache/models--McGill-NLP--ssa-comet-mtl-final/snapshots/9608f9d08d85ed4de1a4be5093edae6428440a1e/checkpoints/model.ckpt"
+CKPT = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/hf_model.ckpt"
 
 
 def load_intermediate():

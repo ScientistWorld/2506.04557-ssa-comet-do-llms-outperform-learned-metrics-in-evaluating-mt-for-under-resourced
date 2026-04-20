@@ -19,6 +19,7 @@ uv pip install --system --upgrade \
     entmax \
     safetensors \
     huggingface-hub \
+    unbabel-comet \
     2>&1 | tail -5
 
 echo "=== Verifying installations ==="
@@ -27,5 +28,6 @@ python3 -c "import torch; print('torch:', torch.__version__, '| CUDA:', torch.cu
 python3 -c "import scipy; print('scipy:', scipy.__version__)"
 python3 -c "import sacrebleu; print('sacrebleu:', sacrebleu.__version__)"
 python3 -c "import transformers; print('transformers:', transformers.__version__)"
+python3 -c "import comet; print('comet:', comet.__version__)"
 
 echo "=== Setup complete ==="
