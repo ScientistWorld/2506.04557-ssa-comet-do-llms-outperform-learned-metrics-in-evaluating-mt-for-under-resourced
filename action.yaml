@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Reverted to direct_comet.py with HF model paths. HF ssa-comet-mtl-final + AfroXLMR-76L encoder. Previous job failed."
+notes: "Fixed: encoder now uses local checkpoint (proper config.json), COMET head uses HF model. Previous failure was symlink resolution in container Python."
