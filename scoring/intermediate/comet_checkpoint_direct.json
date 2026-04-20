@@ -8,6 +8,24 @@
       "chrf_spearman": 0.4414784747090765,
       "chrf_pearson": 0.4463747711971455,
       "n_samples": 1166
+    },
+    "eng-hau": {
+      "spearman_r": 0.49530560550617275,
+      "pearson_r": 0.5093163822722562,
+      "bleu_spearman": 0.3119436137398914,
+      "bleu_pearson": 0.32182845495383217,
+      "chrf_spearman": 0.4024855100496797,
+      "chrf_pearson": 0.42054444940163266,
+      "n_samples": 1192
+    },
+    "eng-kik": {
+      "spearman_r": 0.7548685251058092,
+      "pearson_r": 0.749720598148077,
+      "bleu_spearman": 0.504957005044276,
+      "bleu_pearson": 0.454203364177658,
+      "chrf_spearman": 0.5993667572328095,
+      "chrf_pearson": 0.586318267451651,
+      "n_samples": 1172
     }
   }
 }
