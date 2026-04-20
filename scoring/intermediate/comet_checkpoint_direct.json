@@ -44,6 +44,15 @@
       "chrf_spearman": 0.6118138177695758,
       "chrf_pearson": 0.5903325718058542,
       "n_samples": 1199
+    },
+    "eng-twi": {
+      "spearman_r": 0.6775855235153457,
+      "pearson_r": 0.7710285871516133,
+      "bleu_spearman": 0.36440742308320284,
+      "bleu_pearson": 0.2827532221469784,
+      "chrf_spearman": 0.5017821692702105,
+      "chrf_pearson": 0.49603557894163797,
+      "n_samples": 1200
     }
   }
 }
