@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Fixed: encoder now uses local checkpoint (proper config.json), COMET head uses HF model. Previous failure was symlink resolution in container Python."
+notes: "Using local checkpoint for both encoder and COMET head. HF model symlink not resolving inside container. PyTorch 2.11.0 installed OK."
