@@ -71,6 +71,15 @@
       "chrf_spearman": 0.4603581319511912,
       "chrf_pearson": 0.4057329757274929,
       "n_samples": 1077
+    },
+    "fra-wol": {
+      "spearman_r": 0.7139573925270325,
+      "pearson_r": 0.6798989804615891,
+      "bleu_spearman": 0.47582722994032906,
+      "bleu_pearson": 0.39863566587385363,
+      "chrf_spearman": 0.5715010953195544,
+      "chrf_pearson": 0.5684927486795802,
+      "n_samples": 1175
     }
   }
 }
