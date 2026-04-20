@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """
-Evaluation using the unbabel-comet library's native predict() method.
-This bypasses the broken DirectComet implementation and uses the comet library
-directly. The comet library is installed in the container overlay.
+Evaluation using unbabel-comet library with offline encoder loading.
+Monkey-patches HuggingFace hub to use cached encoder.
 """
 import sys, json, os, time, numpy as np
 from scipy.stats import spearmanr, pearsonr
@@ -10,7 +9,82 @@ from scipy.stats import spearmanr, pearsonr
 sys.path.insert(0, '/home/user')
 os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
 os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HUB_OFFLINE'] = '1'  # Force offline mode
 
+# Monkey-patch huggingface_hub to return cached content
+import huggingface_hub
+_orig_file_download = huggingface_hub.hub_http_url
+_orig_snapshot_download = huggingface_hub.snapshot_download
+
+# Patchhf_hub_download to use local path
+_orig_hub_download = getattr(huggingface_hub, 'hf_hub_download', None)
+_orig_from_pretrained = None
+
+from transformers import AutoModel, AutoTokenizer, AutoConfig
+
+# Patch AutoModel.from_pretrained to bypass download attempts
+_orig_auto_from_pretrained = AutoModel.from_pretrained
+
+def _patched_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
+    """Load from local path if available, else raise."""
+    local_path = pretrained_model_name_or_path
+    if os.path.isdir(local_path):
+        kwargs.setdefault('local_files_only', True)
+        kwargs.setdefault('trust_remote_code', True)
+        return _orig_auto_from_pretrained(cls, local_path, *args, **kwargs)
+    # Try HF_HOME path
+    hf_home = os.environ.get('HF_HOME', '/root/.cache/huggingface')
+    candidate = os.path.join(hf_home, 'models--' + pretrained_model_name_or_path.replace('/', '--'), 'snapshots')
+    if os.path.isdir(candidate):
+        # Find the snapshot dir
+        for snap in os.listdir(candidate):
+            snap_path = os.path.join(candidate, snap)
+            if os.path.isdir(snap_path):
+                kwargs.setdefault('local_files_only', True)
+                kwargs.setdefault('trust_remote_code', True)
+                return _orig_auto_from_pretrained(cls, snap_path, *args, **kwargs)
+    return _orig_auto_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
+
+AutoModel.from_pretrained = classmethod(_patched_from_pretrained.__func__)
+
+# Also patch AutoTokenizer
+_orig_tok_from_pretrained = AutoTokenizer.from_pretrained
+def _patched_tok_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
+    local_path = pretrained_model_name_or_path
+    if os.path.isdir(local_path):
+        kwargs.setdefault('local_files_only', True)
+        return _orig_tok_from_pretrained(cls, local_path, *args, **kwargs)
+    hf_home = os.environ.get('HF_HOME', '/root/.cache/huggingface')
+    candidate = os.path.join(hf_home, 'models--' + pretrained_model_name_or_path.replace('/', '--'), 'snapshots')
+    if os.path.isdir(candidate):
+        for snap in os.listdir(candidate):
+            snap_path = os.path.join(candidate, snap)
+            if os.path.isdir(snap_path):
+                kwargs.setdefault('local_files_only', True)
+                return _orig_tok_from_pretrained(cls, snap_path, *args, **kwargs)
+    return _orig_tok_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
+AutoTokenizer.from_pretrained = classmethod(_patched_tok_from_pretrained.__func__)
+
+# Patch AutoConfig too
+_orig_config_from_pretrained = AutoConfig.from_pretrained
+def _patched_config_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs):
+    if os.path.isdir(pretrained_model_name_or_path):
+        kwargs.setdefault('local_files_only', True)
+        return _orig_config_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
+    hf_home = os.environ.get('HF_HOME', '/root/.cache/huggingface')
+    candidate = os.path.join(hf_home, 'models--' + pretrained_model_name_or_path.replace('/', '--'), 'snapshots')
+    if os.path.isdir(candidate):
+        for snap in os.listdir(candidate):
+            snap_path = os.path.join(candidate, snap)
+            if os.path.isdir(snap_path):
+                kwargs.setdefault('local_files_only', True)
+                return _orig_config_from_pretrained(cls, snap_path, *args, **kwargs)
+    return _orig_config_from_pretrained(cls, pretrained_model_name_or_path, *args, **kwargs)
+AutoConfig.from_pretrained = classmethod(_patched_config_from_pretrained.__func__)
+
+print("Monkey-patched HuggingFace for offline loading")
+
+# Now import comet
 from comet import load_from_checkpoint
 from eval.data_loader import load_ssa_mte_test
 from eval.baseline_metrics import compute_bleu, compute_chrf
@@ -69,7 +143,6 @@ def build_final_scores(all_results):
         "spearman_r": avg_chrf,
         "pearson_r": avg_chrf_pear,
     }
-
     return scores, avg_spear
 
 
@@ -83,7 +156,7 @@ def main():
     else:
         print("WARNING: CUDA not available, using CPU")
 
-    print("Loading SSA-COMET model via comet library...")
+    print("Loading SSA-COMET model via comet library (offline)...")
     try:
         model = load_from_checkpoint(CKPT)
         model.to(device)
@@ -94,8 +167,7 @@ def main():
         print(f"  Has estimator: {hasattr(model, 'estimator')}")
     except Exception as e:
         print(f"ERROR loading model: {e}")
-        import traceback
-        traceback.print_exc()
+        import traceback; traceback.print_exc()
         return
 
     intermediate = load_intermediate()
@@ -117,7 +189,6 @@ def main():
 
         try:
             t0 = time.time()
-            # Prepare data for comet predict
             comet_data = [{"src": d["src"], "mt": d["mt"], "ref": d["ref"]} for d in test_data]
 
             with torch.no_grad():
@@ -129,7 +200,6 @@ def main():
                     length_batching=False,
                 )
 
-            # Extract scores from Prediction object
             scores = prediction.scores
             if hasattr(scores, 'cpu'):
                 scores = scores.cpu().numpy()
@@ -142,8 +212,7 @@ def main():
 
         except Exception as e:
             print(f"  ERROR during prediction: {e}")
-            import traceback
-            traceback.print_exc()
+            import traceback; traceback.print_exc()
             continue
 
         human_scores = np.array([d['z_score'] for d in test_data])
@@ -180,14 +249,12 @@ def main():
 
         print(f"  [Progress: {len(all_results)}/{len(LPS)} LPs, avg Spearman={avg_spear:.3f}]")
 
-    # Final summary
     print("\n" + "="*60)
     print("FINAL RESULTS")
     print("="*60)
     scores_out, avg_spear = build_final_scores(all_results)
     print(f"\nAvg Spearman: {avg_spear:.3f}")
     print(f"Paper target: 0.639")
-    print(f"Match: {'YES' if abs(avg_spear - 0.639) < 0.05 else 'CLOSE'}")
 
     print("\nPer-LP comparison:")
     ref_spears = {"eng-amh":0.615,"eng-hau":0.502,"eng-kik":0.764,"eng-kin":0.584,"eng-luo":0.773,"eng-twi":0.687,"eng-yor":0.604,"fra-ewe":0.618,"fra-wol":0.724,"por-vmw":0.454,"por-nya":0.704}
@@ -198,8 +265,8 @@ def main():
         actual = all_results[lp]["spearman_r"]
         ref = ref_spears[lp]
         diff = actual - ref
-        marker = "✓" if abs(diff) < 0.05 else ("~" if abs(diff) < 0.10 else "✗")
-        print(f"  {lp}: {actual:.3f} (paper: {ref:.3f}, Δ={diff:+.3f}) {marker}")
+        marker = "OK" if abs(diff) < 0.05 else ("~" if abs(diff) < 0.10 else "BIG")
+        print(f"  {lp}: {actual:.3f} (paper: {ref:.3f}, delta={diff:+.3f}) [{marker}]")
 
     print(f"\nResults written to {FINAL_FILE}")
 
