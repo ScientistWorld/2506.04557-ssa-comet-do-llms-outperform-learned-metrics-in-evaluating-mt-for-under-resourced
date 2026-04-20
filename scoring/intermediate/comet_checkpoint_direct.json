@@ -53,6 +53,24 @@
       "chrf_spearman": 0.5017821692702105,
       "chrf_pearson": 0.49603557894163797,
       "n_samples": 1200
+    },
+    "eng-yor": {
+      "spearman_r": 0.587746503857912,
+      "pearson_r": 0.6552761869362099,
+      "bleu_spearman": 0.3821930841724491,
+      "bleu_pearson": 0.33136873055965055,
+      "chrf_spearman": 0.43640568403118635,
+      "chrf_pearson": 0.4551403157850181,
+      "n_samples": 1206
+    },
+    "fra-ewe": {
+      "spearman_r": 0.6191458558675015,
+      "pearson_r": 0.5885863601507572,
+      "bleu_spearman": 0.32681216454708384,
+      "bleu_pearson": 0.22144741476470398,
+      "chrf_spearman": 0.4603581319511912,
+      "chrf_pearson": 0.4057329757274929,
+      "n_samples": 1077
     }
   }
 }
