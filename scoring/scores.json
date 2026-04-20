@@ -4,8 +4,8 @@
       "results": {
         "ssa_comet_mtl": {
           "type": "proposed",
-          "spearman_r": -0.06987540431435484,
-          "pearson_r": -0.07664910913825063
+          "spearman_r": 0.18235877361536207,
+          "pearson_r": 0.18746775789152348
         },
         "bleu": {
           "type": "baseline",

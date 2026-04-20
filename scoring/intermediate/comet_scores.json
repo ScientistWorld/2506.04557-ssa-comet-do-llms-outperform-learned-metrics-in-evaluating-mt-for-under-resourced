@@ -2,10 +2,65 @@
   "experiments": {
     "ssa_mte_mte": {
       "results": {
+        "ssa_comet_eng-amh": {
+          "type": "proposed",
+          "spearman_r": 0.13638515700991372,
+          "pearson_r": 0.1401774478757613
+        },
+        "ssa_comet_eng-hau": {
+          "type": "proposed",
+          "spearman_r": 0.11956342191547892,
+          "pearson_r": 0.11030246570898938
+        },
+        "ssa_comet_eng-kik": {
+          "type": "proposed",
+          "spearman_r": 0.2705293637624528,
+          "pearson_r": 0.25529095794249324
+        },
+        "ssa_comet_eng-kin": {
+          "type": "proposed",
+          "spearman_r": 0.09660696654845571,
+          "pearson_r": 0.12863720615153168
+        },
+        "ssa_comet_eng-luo": {
+          "type": "proposed",
+          "spearman_r": 0.249741987720998,
+          "pearson_r": 0.25506869131070853
+        },
+        "ssa_comet_eng-twi": {
+          "type": "proposed",
+          "spearman_r": 0.2049878511853991,
+          "pearson_r": 0.21936298930129175
+        },
+        "ssa_comet_eng-yor": {
+          "type": "proposed",
+          "spearman_r": 0.20044145396897559,
+          "pearson_r": 0.19549995474095327
+        },
+        "ssa_comet_fra-ewe": {
+          "type": "proposed",
+          "spearman_r": 0.23543835473993624,
+          "pearson_r": 0.2352271671043421
+        },
+        "ssa_comet_fra-wol": {
+          "type": "proposed",
+          "spearman_r": 0.23697477852910503,
+          "pearson_r": 0.20200657479855444
+        },
+        "ssa_comet_por-vmw": {
+          "type": "proposed",
+          "spearman_r": -0.020404984997997592,
+          "pearson_r": -0.012465340014873712
+        },
         "ssa_comet_por-nya": {
           "type": "proposed",
-          "spearman_r": 0.5851620649044601,
-          "pearson_r": 0.7472699921372434
+          "spearman_r": 0.2756821593862655,
+          "pearson_r": 0.333037221887006
+        },
+        "ssa_comet_mtl": {
+          "type": "proposed",
+          "spearman_r": 0.18235877361536207,
+          "pearson_r": 0.18746775789152348
         }
       }
     }

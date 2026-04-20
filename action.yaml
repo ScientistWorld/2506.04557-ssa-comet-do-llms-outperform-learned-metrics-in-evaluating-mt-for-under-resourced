@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "GPU evaluation: all 11 LPs with local checkpoint (AfroXLMR 76L + SSA-COMET-MTL). Target: verify Spearman ~0.358 from Job #7. Tokenization uses 3-input MTL format."
+notes: "GPU evaluation: all 11 LPs with local checkpoint. Fixed avg pooling (was using cls). Expect Spearman improvement from ~0.358. Pool=avg matches checkpoint hparams."
