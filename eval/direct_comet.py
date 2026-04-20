@@ -558,11 +558,10 @@ class DirectComet:
                         raise RuntimeError(f"Head forward failed: {e}") from e
                     return result
 
-                # Score each input and mean (matching comet library: loss = sum, but predict = mean of 3 scores)
-                # Note: encode_and_score defaults to pool="cls" - this matches prior working results
-                s1 = encode_and_score(enc_mt_src)
-                s2 = encode_and_score(enc_mt_ref)
-                s3 = encode_and_score(enc_full)
+                # Note: pool=avg matches training (hyper_parameters.pool = 'avg')
+                s1 = encode_and_score(enc_mt_src, pool="avg")
+                s2 = encode_and_score(enc_mt_ref, pool="avg")
+                s3 = encode_and_score(enc_full, pool="avg")
                 batch_scores = (s1 + s2 + s3) / 3
 
                 all_scores.extend(batch_scores.cpu().numpy().tolist())

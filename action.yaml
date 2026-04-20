@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: false
 milestone: method_runs
-notes: "Using local checkpoint for both encoder and COMET head. HF model symlink not resolving inside container. PyTorch 2.11.0 installed OK."
+notes: "Using comet library with local HF model copy. unbabel-comet installed in container. Official COMET tokenization should match paper's 0.639."
