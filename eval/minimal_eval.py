@@ -18,8 +18,8 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
 device = "cuda" if torch.cuda.is_available() else "cpu"
 print(f"Loading model on {device}...")
 
-ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
-enc = '/home/user/checkpoints/afro_xlmr'
+ckpt = '/home/user/shared/hf_cache/models--McGill-NLP--ssa-comet-mtl-final/snapshots/9608f9d08d85ed4de1a4be5093edae6428440a1e/checkpoints/model.ckpt'
+enc = '/home/user/shared/hf_cache/models--Davlan--afro-xlmr-large-76L/snapshots/14a5ee38911f7f9992cf7a1c5fcd1588d9d14319'
 model = DirectComet(enc, ckpt, device=device)
 
 print("Evaluating...")
