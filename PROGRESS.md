@@ -8,6 +8,7 @@
 - `scripts/run.sh` now executes the full reproduction path without the deleted `eval/comet_eval.py` entrypoint or the stale `/home/user/venv` dependency.
 - The runtime environment now prepends PyTorch wheel CUDA/NCCL libraries before importing `torch`, which addresses the container's host-vs-wheel NCCL symbol conflict.
 - `environment/setup.sh` now forcibly reinstalls a pinned `torch==2.4.1` cu121 stack instead of leaving Torch unpinned, so future container overlays should not resolve to an incompatible Torch/NCCL combination.
+- The runtime no longer prepends `/home/user/.local` to `PYTHONPATH`, so container-installed `transformers`, `huggingface_hub`, and `requests` will not be shadowed by the broken user-local package dump.
 
 ## Results Achieved
 
@@ -30,7 +31,8 @@
 4. Runtime score files were inconsistent with `validate.py` expectations because they could include non-reference keys and non-numeric metadata; the merge path was normalized in this turn.
 5. Job `29104d34-04a` still failed before evaluation began because importing `torch` inside the compute container resolved a host NCCL library without `ncclCommWindowDeregister`. The runtime path now forces bundled wheel libraries ahead of host-injected CUDA/NCCL libraries.
 6. Job `6c08cdfd-690` showed that the library-path fix alone was insufficient: even with the wheel CUDA/NCCL directories first in `LD_LIBRARY_PATH`, the installed Torch stack still expected a newer NCCL symbol than was available. The environment is now being rebuilt with a pinned cu121 Torch wheel to eliminate that mismatch at installation time.
-7. The most recent submitted jobs before that did not pick up the repaired runtime path, so they are not evidence about the current codebase.
+7. Job `13f25193-3bb` got past the Torch import, but then failed because `/home/user/.local` was injected into `PYTHONPATH`, causing `transformers` to import a broken `huggingface_hub -> requests -> idna` chain from the user-local directory. The runtime path now uses only `/home/user` and discovers COMET from the installed package location.
+8. The most recent submitted jobs before that did not pick up the repaired runtime path, so they are not evidence about the current codebase.
 
 ## Deviations from Paper
 

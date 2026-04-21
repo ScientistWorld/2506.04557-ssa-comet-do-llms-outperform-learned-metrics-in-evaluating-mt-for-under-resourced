@@ -12,9 +12,24 @@ import numpy as np
 import torch
 from typing import List, Dict
 
-LOCAL_COMET_DIR = "/home/user/.local/comet"
 LOCAL_AFRO_XLMR_DIR = "/home/user/checkpoints/afro_xlmr"
 LOCAL_SSA_COMET_CKPT = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
+
+
+def _resolve_comet_dir() -> str:
+    """Resolve the installed comet package directory inside the container."""
+    spec = importlib.util.find_spec("comet")
+    if spec and spec.submodule_search_locations:
+        return list(spec.submodule_search_locations)[0]
+
+    fallback = "/home/user/.local/comet"
+    if os.path.isdir(fallback):
+        return fallback
+
+    raise ImportError("Could not locate an installed 'comet' package directory")
+
+
+LOCAL_COMET_DIR = _resolve_comet_dir()
 
 
 def _load_local_unified_metric():

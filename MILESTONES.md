@@ -20,6 +20,11 @@
 - Tightened the environment setup to remove the existing Torch CUDA stack and reinstall a pinned `torch==2.4.1` cu121 build before the next job.
 - Another smoke test is required before any milestone restoration because the method has still not executed on the cluster.
 
+### [2026-04-21 10:05] - method_runs
+- Job `13f25193-3bb` confirmed that `torch` now imports successfully inside the container and CUDA is visible.
+- The job then failed on a separate packaging bug: `/home/user/.local` shadowed container-installed Python packages and triggered `ModuleNotFoundError: idna.core` during `transformers` import.
+- Removed the `/home/user/.local` PYTHONPATH override and switched COMET path discovery to the installed package location before the next resubmission.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.

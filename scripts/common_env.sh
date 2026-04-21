@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-export PYTHONPATH="/home/user/.local:/home/user:${PYTHONPATH:-}"
+export PYTHONPATH="/home/user:${PYTHONPATH:-}"
 export HF_HOME="/home/user/shared/hf_cache"
 export TRANSFORMERS_CACHE="/home/user/shared/hf_cache"
 export COMET_CACHE_DIR="/home/user/shared/hf_cache"
@@ -52,4 +52,3 @@ PY
 if [ -n "${_wheel_cuda_libs}" ]; then
     export LD_LIBRARY_PATH="${_wheel_cuda_libs}:${LD_LIBRARY_PATH:-}"
 fi
-

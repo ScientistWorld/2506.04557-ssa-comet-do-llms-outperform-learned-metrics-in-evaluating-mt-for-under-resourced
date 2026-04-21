@@ -10,6 +10,7 @@
 set -e
 
 cd /home/user
+source /home/user/scripts/common_env.sh
 
 LP="${1:-}"
 
@@ -20,7 +21,6 @@ echo "========================================="
 mkdir -p scoring/predictions scoring/intermediate
 
 # Run baseline evaluation (writes to intermediate file)
-export PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH"
 python3 /home/user/eval/baseline_evaluate.py \
     --scores-output "scoring/intermediate/baseline_scores.json" \
     $([ -n "$LP" ] && echo "--lp $LP" || true)
