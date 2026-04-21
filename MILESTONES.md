@@ -25,6 +25,11 @@
 - The job then failed on a separate packaging bug: `/home/user/.local` shadowed container-installed Python packages and triggered `ModuleNotFoundError: idna.core` during `transformers` import.
 - Removed the `/home/user/.local` PYTHONPATH override and switched COMET path discovery to the installed package location before the next resubmission.
 
+### [2026-04-21 10:15] - method_runs
+- Job `c8533164-7e3` got further: `torch` imported, `transformers` imported, and the failure moved to a stale package stack (`torch 1.13.1`, `numpy 2.x`, incompatible `comet/transformers`).
+- Root cause: `environment/setup.sh` piped each installer through `tail`, which masked non-zero exit codes and allowed stale packages to persist silently.
+- `setup.sh` now uses `set -euo pipefail`, explicit installer logs, and pinned compatible versions so the next submit will either build the intended stack or fail loudly during setup.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.

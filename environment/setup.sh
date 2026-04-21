@@ -2,10 +2,17 @@
 # Environment setup — runs inside container at job startup.
 # Uses uv pip to install packages (works even when pip is broken).
 
-set -e
+set -euo pipefail
 
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
+
+run_and_tail() {
+    local log_file="$1"
+    shift
+    "$@" >"$log_file" 2>&1
+    tail -20 "$log_file"
+}
 
 # Reinstall the CUDA stack with a pinned PyTorch build. The unpinned install
 # could resolve a torch/NCCL combination that fails at import time on the job
@@ -27,22 +34,25 @@ python3 -m pip uninstall -y \
     2>/dev/null || true
 
 echo "Installing pinned PyTorch cu121 stack via uv..."
-uv pip install --system --index-url https://download.pytorch.org/whl/cu121 \
-    "torch==2.4.1" \
-    2>&1 | tail -5
+run_and_tail /tmp/ssa_torch_install.log \
+    uv pip install --system --index-url https://download.pytorch.org/whl/cu121 \
+    "torch==2.4.1"
 
 echo "Installing/upgrading remaining Python packages via uv..."
-uv pip install --system --upgrade \
-    "transformers>=4.40.0" \
-    numpy \
-    scipy \
-    sentencepiece \
-    sacrebleu \
-    entmax \
-    safetensors \
-    huggingface-hub \
-    unbabel-comet \
-    2>&1 | tail -5
+run_and_tail /tmp/ssa_python_install.log \
+    uv pip install --system --upgrade \
+    "numpy<2" \
+    "scipy<1.14" \
+    "transformers==4.41.2" \
+    "huggingface-hub==0.24.6" \
+    "tokenizers<0.20" \
+    "sentencepiece>=0.1.99" \
+    "sacrebleu>=2.4.2" \
+    "entmax>=1.3" \
+    "safetensors>=0.4.3" \
+    "pytorch-lightning==1.7.7" \
+    "torchmetrics<1.0" \
+    "unbabel-comet==2.2.4"
 
 # Prefer wheel-bundled CUDA/NCCL libraries during verification, matching the
 # runtime job environment in scripts/common_env.sh.
