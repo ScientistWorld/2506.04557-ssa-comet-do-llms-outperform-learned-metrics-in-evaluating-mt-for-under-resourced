@@ -40,6 +40,11 @@
 - The reproduction script completed the full BLEU / ChrF++ baseline pass over all 11 SSA-MTE language pairs and then entered the SSA-COMET method stage.
 - The remaining failure was a shell interface bug in `scripts/evaluate.sh` (`$2` read under `set -u` when no language pair was passed), which is now fixed before the next resubmission.
 
+### [2026-04-21 10:55] - method_runs
+- Job `888e6b56-c4b` ran the repaired environment successfully end-to-end and produced baseline metrics matching the paper, but the SSA-COMET stage still did not yield valid milestone evidence.
+- Root cause: `eval/evaluate.py` resumed from a legacy `scoring/intermediate/comet_checkpoint.json` created by the earlier invalid scorer, skipped all 11 language pairs, and merged stale SSA-COMET numbers in 0 seconds.
+- The evaluator now stores checkpoint metadata (`format`, model name, local checkpoint path, runner type) and ignores incompatible legacy resume files so the next submission will recompute fresh checkpoint-backed SSA-COMET scores.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.

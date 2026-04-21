@@ -27,6 +27,7 @@ from eval.data_loader import load_ssa_mte_test
 # ─── COMET checkpoint inference ─────────────────────────────────────────────────
 # Cache the model at module level to avoid re-loading.
 _cached_model = None
+CHECKPOINT_FORMAT = "ssa_comet_eval_v2"
 
 
 def _get_comet_model():
@@ -50,6 +51,51 @@ def _get_named_comet_model(model_name: str):
         }
         print("  Model loaded.")
     return _cached_model["runner"]
+
+
+def _build_checkpoint_meta(model_name: str) -> Dict:
+    """Metadata used to validate resumable evaluation checkpoints."""
+    from eval.comet_inference import resolve_comet_checkpoint
+
+    return {
+        "format": CHECKPOINT_FORMAT,
+        "model_name": model_name,
+        "checkpoint_path": str(Path(resolve_comet_checkpoint(model_name)).resolve()),
+        "runner": "comet_direct_inference",
+    }
+
+
+def _load_completed_results(checkpoint_path: str, model_name: str) -> Dict[str, Dict]:
+    """Load resumable results if they match the current evaluator and checkpoint."""
+    if not os.path.exists(checkpoint_path):
+        return {}
+
+    with open(checkpoint_path) as f:
+        payload = json.load(f)
+
+    expected_meta = _build_checkpoint_meta(model_name)
+    meta = payload.get("__meta__") if isinstance(payload, dict) else None
+    results = payload.get("results") if isinstance(payload, dict) else None
+
+    if meta == expected_meta and isinstance(results, dict):
+        print(f"Resuming from compatible checkpoint. Already done: {sorted(results.keys())}")
+        return results
+
+    print(
+        f"Ignoring stale or legacy checkpoint at {checkpoint_path}; "
+        "it does not match the current checkpoint-backed evaluator."
+    )
+    return {}
+
+
+def _save_completed_results(checkpoint_path: str, model_name: str, completed: Dict[str, Dict]) -> None:
+    """Persist resumable results with evaluator metadata."""
+    payload = {
+        "__meta__": _build_checkpoint_meta(model_name),
+        "results": completed,
+    }
+    with open(checkpoint_path, "w") as f:
+        json.dump(payload, f, indent=2)
 
 
 def evaluate_on_lp(
@@ -193,11 +239,7 @@ def main():
     os.makedirs(args.output_dir, exist_ok=True)
 
     # Load checkpoint for resumability
-    completed = {}
-    if os.path.exists(args.checkpoint):
-        with open(args.checkpoint) as f:
-            completed = json.load(f)
-        print(f"Resuming from checkpoint. Already done: {sorted(completed.keys())}")
+    completed = _load_completed_results(args.checkpoint, args.model)
 
     all_results = {}
     spearman_list = []
@@ -239,8 +281,8 @@ def main():
             pearson_list.append(result["pearson_r"])
 
             # Save checkpoint after each LP
-            with open(args.checkpoint, "w") as f:
-                json.dump(dict(completed, **{lp: result}), f, indent=2)
+            completed = dict(completed, **{lp: result})
+            _save_completed_results(args.checkpoint, args.model, completed)
         else:
             all_results[lp] = result
 
