@@ -1,6 +1,6 @@
 # Reproduction Milestones
 
-**Current: method_runs**
+**Current: core_claim**
 
 ## Progress Log
 
@@ -45,10 +45,15 @@
 - Root cause: `eval/evaluate.py` resumed from a legacy `scoring/intermediate/comet_checkpoint.json` created by the earlier invalid scorer, skipped all 11 language pairs, and merged stale SSA-COMET numbers in 0 seconds.
 - The evaluator now stores checkpoint metadata (`format`, model name, local checkpoint path, runner type) and ignores incompatible legacy resume files so the next submission will recompute fresh checkpoint-backed SSA-COMET scores.
 
+### [2026-04-21 11:05] - core_claim
+- Job `87c606e7-4dd` ran the repaired checkpoint-backed evaluator across all 11 SSA-MTE language pairs, wrote fresh per-example predictions, and produced `ssa_comet_mtl = 0.630` Spearman / `0.688` Pearson.
+- The reproduced score is close to the paper’s reported `0.639 / 0.700` and clearly outperforms the reproduced BLEU (`0.389 / 0.336`) and ChrF++ (`0.501 / 0.521`) baselines.
+- This is sufficient to restore `core_claim`: the released SSA-COMET-MTL checkpoint, evaluated through the repaired honest pipeline, supports the paper’s central claim on SSA-MTE.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.
 - Repaired the runnable path to use the released SSA-COMET checkpoint through COMET inference and corrected three-view averaging for MTL.
 
 ## Stop Justification
-- Work in progress. `core_claim` is pending a clean job-backed SSA-COMET-MTL run from the repaired path.
+- Reached `core_claim` with a clean job-backed SSA-COMET-MTL reproduction on the main SSA-MTE MTE experiment.
