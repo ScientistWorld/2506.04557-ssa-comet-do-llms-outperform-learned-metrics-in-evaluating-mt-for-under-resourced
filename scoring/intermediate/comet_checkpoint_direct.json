@@ -89,6 +89,15 @@
       "chrf_spearman": 0.41407035684583626,
       "chrf_pearson": 0.436871913042199,
       "n_samples": 930
+    },
+    "por-nya": {
+      "spearman_r": 0.7039241557891001,
+      "pearson_r": 0.9280433936597169,
+      "bleu_spearman": 0.5181923786624345,
+      "bleu_pearson": 0.4594088483975608,
+      "chrf_spearman": 0.6131272749264348,
+      "chrf_pearson": 0.8270365580930918,
+      "n_samples": 1242
     }
   }
 }
