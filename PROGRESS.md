@@ -10,6 +10,7 @@
 - `environment/setup.sh` now forcibly reinstalls a pinned `torch==2.4.1` cu121 stack instead of leaving Torch unpinned, so future container overlays should not resolve to an incompatible Torch/NCCL combination.
 - The runtime no longer prepends `/home/user/.local` to `PYTHONPATH`, so container-installed `transformers`, `huggingface_hub`, and `requests` will not be shadowed by the broken user-local package dump.
 - `environment/setup.sh` now uses `set -euo pipefail` and logs installs explicitly, so package installation failures can no longer be hidden by `| tail`.
+- The environment resolver failure is now diagnosed precisely: `unbabel-comet==2.2.4` requires `pytorch-lightning>=2.0`, so the old `pytorch-lightning==1.7.7` pin could never build successfully.
 
 ## Results Achieved
 
@@ -35,6 +36,7 @@
 7. Job `13f25193-3bb` got past the Torch import, but then failed because `/home/user/.local` was injected into `PYTHONPATH`, causing `transformers` to import a broken `huggingface_hub -> requests -> idna` chain from the user-local directory. The runtime path now uses only `/home/user` and discovers COMET from the installed package location.
 8. Job `c8533164-7e3` revealed that `environment/setup.sh` was still not enforcing the pinned stack because every `uv pip install ... | tail -5` pipeline masked installer failures. The job therefore ran with stale `torch==1.13.1`, `numpy==2.x`, and an incompatible `transformers/comet` stack.
 9. The most recent submitted jobs before that did not pick up the repaired runtime path, so they are not evidence about the current codebase.
+10. The first explicit environment build failure after that was not transient: the second `uv pip install` in `environment/setup.sh` was unsatisfiable because `unbabel-comet==2.2.4` depends on `pytorch-lightning>=2.0.0` while the script pinned `pytorch-lightning==1.7.7`. The installer wrapper now prints logs on failure, and the setup pins have been updated to a resolver-compatible `pytorch-lightning>=2.0,<2.5` / `torchmetrics<1.5` stack while keeping `torch==2.4.1` fixed to cu121.
 
 ## Deviations from Paper
 

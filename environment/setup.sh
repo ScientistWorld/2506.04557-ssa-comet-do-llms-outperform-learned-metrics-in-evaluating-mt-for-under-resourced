@@ -10,8 +10,12 @@ echo "Python: $(python3 --version)"
 run_and_tail() {
     local log_file="$1"
     shift
+    set +e
     "$@" >"$log_file" 2>&1
-    tail -20 "$log_file"
+    local status=$?
+    set -e
+    tail -50 "$log_file"
+    return "$status"
 }
 
 # Reinstall the CUDA stack with a pinned PyTorch build. The unpinned install
@@ -41,6 +45,9 @@ run_and_tail /tmp/ssa_torch_install.log \
 echo "Installing/upgrading remaining Python packages via uv..."
 run_and_tail /tmp/ssa_python_install.log \
     uv pip install --system --upgrade \
+    --index-url https://download.pytorch.org/whl/cu121 \
+    --extra-index-url https://pypi.org/simple \
+    "torch==2.4.1" \
     "numpy<2" \
     "scipy<1.14" \
     "transformers==4.41.2" \
@@ -50,8 +57,8 @@ run_and_tail /tmp/ssa_python_install.log \
     "sacrebleu>=2.4.2" \
     "entmax>=1.3" \
     "safetensors>=0.4.3" \
-    "pytorch-lightning==1.7.7" \
-    "torchmetrics<1.0" \
+    "pytorch-lightning>=2.0,<2.5" \
+    "torchmetrics<1.5" \
     "unbabel-comet==2.2.4"
 
 # Prefer wheel-bundled CUDA/NCCL libraries during verification, matching the

@@ -30,6 +30,11 @@
 - Root cause: `environment/setup.sh` piped each installer through `tail`, which masked non-zero exit codes and allowed stale packages to persist silently.
 - `setup.sh` now uses `set -euo pipefail`, explicit installer logs, and pinned compatible versions so the next submit will either build the intended stack or fail loudly during setup.
 
+### [2026-04-21 10:30] - method_runs
+- The next attempt failed during environment setup before job submission, which exposed that the second `uv pip install` step was still exiting non-zero after the pinned Torch install.
+- Dry-run resolution identified the real incompatibility: `unbabel-comet==2.2.4` requires `pytorch-lightning>=2.0`, so the old `pytorch-lightning==1.7.7` pin could never succeed.
+- Updated `environment/setup.sh` to print installer logs even on failure and switched the COMET stack to resolver-compatible pins while keeping `torch==2.4.1` on the cu121 wheel index for the next rebuild.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.
