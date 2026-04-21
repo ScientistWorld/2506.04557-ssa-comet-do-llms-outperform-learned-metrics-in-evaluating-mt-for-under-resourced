@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: true
 milestone: method_runs
-notes: "Environment rebuild after fixing the real setup conflict: unbabel-comet 2.2.4 requires pytorch-lightning >=2.0, so setup.sh now pins a compatible COMET/lightning stack, keeps torch 2.4.1 on cu121, and prints install logs even on failure. This submit should get past setup and reach the repaired SSA-COMET checkpoint evaluation path."
+notes: "Job 260cfc6a-06c verified the rebuilt environment and completed baseline evaluation, then failed at the SSA-COMET stage because scripts/evaluate.sh read $2 under set -u even when no language pair was passed. The wrapper now handles the optional LP argument safely. Resubmitting the same 1-GPU smoke test should move past the shell bug and into actual SSA-COMET checkpoint scoring."
