@@ -80,6 +80,15 @@
       "chrf_spearman": 0.5715010953195544,
       "chrf_pearson": 0.5684927486795802,
       "n_samples": 1175
+    },
+    "por-vmw": {
+      "spearman_r": 0.44109110073932756,
+      "pearson_r": 0.5214230026106824,
+      "bleu_spearman": 0.18081733191723787,
+      "bleu_pearson": 0.16014344932730637,
+      "chrf_spearman": 0.41407035684583626,
+      "chrf_pearson": 0.436871913042199,
+      "n_samples": 930
     }
   }
 }
