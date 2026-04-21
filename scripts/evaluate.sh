@@ -22,6 +22,7 @@
 set -e
 
 cd /home/user
+source /home/user/scripts/common_env.sh
 
 # Default model
 MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
@@ -35,8 +36,7 @@ echo "Model: $MODEL"
 echo "Language pair: ${LP:-all}"
 echo "================================"
 
-# Use pre-installed packages from /home/user/.local
-PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH" python3 /home/user/eval/evaluate.py \
+python3 /home/user/eval/evaluate.py \
     --model "$MODEL" \
     --scores-output "$SCORES_OUTPUT" \
     --output-dir "scoring/predictions" \

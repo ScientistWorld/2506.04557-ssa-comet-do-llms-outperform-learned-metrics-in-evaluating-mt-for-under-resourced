@@ -3,14 +3,18 @@ set -euo pipefail
 
 cd /home/user
 
-export PYTHONPATH="/home/user/.local:/home/user:${PYTHONPATH:-}"
-export HF_HOME="/home/user/shared/hf_cache"
-export TRANSFORMERS_CACHE="/home/user/shared/hf_cache"
-export COMET_CACHE_DIR="/home/user/shared/hf_cache"
-export HF_HUB_OFFLINE=1
+source /home/user/scripts/common_env.sh
 
 echo "=== SSA-COMET Reproduction Job ==="
 python3 --version
+python3 - <<'PY'
+import os
+
+paths = [p for p in os.environ.get("LD_LIBRARY_PATH", "").split(":") if p]
+print("LD_LIBRARY_PATH head:")
+for item in paths[:6]:
+    print("  ", item)
+PY
 python3 -c "import torch; print('torch:', torch.__version__, '| cuda:', torch.cuda.is_available())"
 python3 -c "import transformers; print('transformers:', transformers.__version__)"
 python3 -c "import comet; print('comet:', comet.__version__)"

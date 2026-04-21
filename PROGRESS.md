@@ -6,6 +6,7 @@
 - Baseline evaluation is implemented in `eval/baseline_evaluate.py` and computes BLEU / ChrF++ on the 11 SSA-MTE language pairs.
 - The repaired method path now routes through `eval/comet_inference.py`, which loads the released COMET Lightning checkpoint and preserves the trained encoder weights instead of the earlier partial reimplementation.
 - `scripts/run.sh` now executes the full reproduction path without the deleted `eval/comet_eval.py` entrypoint or the stale `/home/user/venv` dependency.
+- The runtime environment now prepends PyTorch wheel CUDA/NCCL libraries before importing `torch`, which addresses the container's host-vs-wheel NCCL symbol conflict.
 
 ## Results Achieved
 
@@ -26,7 +27,8 @@
 2. The previous fast scorer in `eval/direct_comet.py` was not faithful enough for milestone claims because it bypassed checkpoint encoder weights and diverged from the released COMET execution path.
 3. The released checkpoint expects the encoder identifier `Davlan/afro-xlmr-large-76L`, which is not safe for offline jobs unless it is redirected to the local encoder copy. The evaluation path now patches that identifier to `/home/user/checkpoints/afro_xlmr`.
 4. Runtime score files were inconsistent with `validate.py` expectations because they could include non-reference keys and non-numeric metadata; the merge path was normalized in this turn.
-5. The most recent submitted jobs did not pick up the repaired runtime path, so they are not evidence about the current codebase.
+5. Job `29104d34-04a` still failed before evaluation began because importing `torch` inside the compute container resolved a host NCCL library without `ncclCommWindowDeregister`. The runtime path now forces bundled wheel libraries ahead of host-injected CUDA/NCCL libraries.
+6. The most recent submitted jobs before that did not pick up the repaired runtime path, so they are not evidence about the current codebase.
 
 ## Deviations from Paper
 

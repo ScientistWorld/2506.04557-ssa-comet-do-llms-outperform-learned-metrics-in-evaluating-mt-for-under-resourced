@@ -10,6 +10,11 @@
 - Repaired the offline COMET loader so the released checkpoint now resolves its encoder from the local `/home/user/checkpoints/afro_xlmr` copy instead of depending on a pre-warmed Hugging Face cache.
 - Resubmitting from the repaired workspace is required before restoring `core_claim`.
 
+### [2026-04-21 09:45] - method_runs
+- Job `29104d34-04a` failed before evaluation started because importing `torch` inside the container hit a CUDA/NCCL symbol mismatch (`ncclCommWindowDeregister`).
+- Added a shared runtime environment bootstrap that prepends PyTorch wheel CUDA/NCCL libraries to `LD_LIBRARY_PATH` for both setup verification and job execution.
+- Resubmitting is required to verify that the container can now import `torch` and reach the repaired SSA-COMET evaluation path.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.

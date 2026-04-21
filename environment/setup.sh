@@ -22,6 +22,49 @@ uv pip install --system --upgrade \
     unbabel-comet \
     2>&1 | tail -5
 
+# Prefer wheel-bundled CUDA/NCCL libraries during verification, matching the
+# runtime job environment in scripts/common_env.sh.
+WHEEL_CUDA_LIBS="$(
+python3 - <<'PY'
+import os
+import site
+
+roots = []
+for path in site.getsitepackages():
+    if os.path.isdir(path):
+        roots.append(path)
+user_site = site.getusersitepackages()
+if isinstance(user_site, str) and os.path.isdir(user_site):
+    roots.append(user_site)
+
+rel_paths = [
+    "torch/lib",
+    "nvidia/nccl/lib",
+    "nvidia/cublas/lib",
+    "nvidia/cuda_runtime/lib",
+    "nvidia/cuda_nvrtc/lib",
+    "nvidia/cudnn/lib",
+    "nvidia/cufft/lib",
+    "nvidia/curand/lib",
+    "nvidia/cusolver/lib",
+    "nvidia/cusparse/lib",
+]
+
+seen = []
+for root in roots:
+    for rel in rel_paths:
+        candidate = os.path.join(root, rel)
+        if os.path.isdir(candidate) and candidate not in seen:
+            seen.append(candidate)
+
+print(":".join(seen))
+PY
+)"
+
+if [ -n "${WHEEL_CUDA_LIBS}" ]; then
+    export LD_LIBRARY_PATH="${WHEEL_CUDA_LIBS}:${LD_LIBRARY_PATH:-}"
+fi
+
 echo "=== Verifying installations ==="
 python3 -c "import numpy; print('numpy:', numpy.__version__)"
 python3 -c "import torch; print('torch:', torch.__version__, '| CUDA:', torch.cuda.is_available())"
