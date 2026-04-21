@@ -32,15 +32,24 @@ _cached_model = None
 def _get_comet_model():
     """Get or create the cached COMET checkpoint model."""
     global _cached_model
-    if _cached_model is None:
+    return _get_named_comet_model("McGill-NLP/ssa-comet-mtl")
+
+
+def _get_named_comet_model(model_name: str):
+    """Get or create the cached COMET checkpoint model for a specific identifier."""
+    global _cached_model
+    if _cached_model is None or _cached_model["model_name"] != model_name:
         import torch
-        from eval.comet_inference import CometDirectInference
-        ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+        from eval.comet_inference import CometDirectInference, resolve_comet_checkpoint
+        ckpt = resolve_comet_checkpoint(model_name)
         device = 'cuda' if torch.cuda.is_available() else 'cpu'
-        print(f"  Loading COMET model on {device}...")
-        _cached_model = CometDirectInference(ckpt, device=device)
+        print(f"  Loading COMET model '{model_name}' from {ckpt} on {device}...")
+        _cached_model = {
+            "model_name": model_name,
+            "runner": CometDirectInference(ckpt, device=device),
+        }
         print("  Model loaded.")
-    return _cached_model
+    return _cached_model["runner"]
 
 
 def evaluate_on_lp(
@@ -78,7 +87,7 @@ def evaluate_on_lp(
 
     # Run COMET model using the released checkpoint.
     try:
-        model = _get_comet_model()
+        model = _get_named_comet_model(model_name)
         scores_raw, _ = model.predict_batch(comet_data, batch_size=16)
         comet_scores = np.array(scores_raw)
     except Exception as e:

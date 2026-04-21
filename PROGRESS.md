@@ -11,7 +11,8 @@
 
 - Paper reference numbers are recorded in `scoring/reference.json` and validate successfully.
 - Existing workspace artifacts contain a plausible SSA-COMET-MTL average near the paper (`0.6326` Spearman), but that result came from a custom direct scorer that is not faithful enough for milestone credit.
-- No clean job result from the repaired official-checkpoint path is available yet, so no milestone above `none` is claimed in this turn.
+- The continuation audit found that the latest GPU jobs still ran a stale `venv + eval/comet_eval.py` snapshot and failed on missing packages before they reached the repaired checkpoint-backed path.
+- No clean job result from the repaired official-checkpoint path is available yet, so `core_claim` is still unverified.
 
 ## What Remains
 
@@ -23,8 +24,11 @@
 
 1. The previous active job path was broken: `scripts/run.sh` referenced a deleted `eval/comet_eval.py` file and a stale virtualenv missing core dependencies.
 2. The previous fast scorer in `eval/direct_comet.py` was not faithful enough for milestone claims because it bypassed checkpoint encoder weights and diverged from the released COMET execution path.
-3. Runtime score files were inconsistent with `validate.py` expectations because they could include non-reference keys and non-numeric metadata; the merge path was normalized in this turn.
+3. The released checkpoint expects the encoder identifier `Davlan/afro-xlmr-large-76L`, which is not safe for offline jobs unless it is redirected to the local encoder copy. The evaluation path now patches that identifier to `/home/user/checkpoints/afro_xlmr`.
+4. Runtime score files were inconsistent with `validate.py` expectations because they could include non-reference keys and non-numeric metadata; the merge path was normalized in this turn.
+5. The most recent submitted jobs did not pick up the repaired runtime path, so they are not evidence about the current codebase.
 
 ## Deviations from Paper
 
 1. This reproduction currently evaluates the released SSA-COMET checkpoint rather than retraining from scratch on the full paper pipeline. That is sufficient for validating the released method if the checkpoint-backed evaluation reproduces the reported MTE behavior, but it does not yet cover the full training contribution.
+2. The paper describes the best SSA-COMET-MTL model with AfroXLMR-114L, while the released public `McGill-NLP/ssa-comet-mtl` artifact bundled in this workspace reports an AfroXLMR-76L base. The evaluation run therefore validates the released checkpoint faithfully, but it may not be numerically identical to the exact paper model.

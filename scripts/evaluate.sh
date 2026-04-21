@@ -26,6 +26,7 @@ cd /home/user
 # Default model
 MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
 LP="$2"
+SCORES_OUTPUT="${SSA_COMET_SCORES_OUTPUT:-scoring/scores.json}"
 
 mkdir -p scoring/predictions scoring/intermediate
 
@@ -37,9 +38,9 @@ echo "================================"
 # Use pre-installed packages from /home/user/.local
 PYTHONPATH="/home/user/.local:/home/user:$PYTHONPATH" python3 /home/user/eval/evaluate.py \
     --model "$MODEL" \
-    --scores-output "scoring/intermediate/comet_scores.json" \
+    --scores-output "$SCORES_OUTPUT" \
     --output-dir "scoring/predictions" \
     $([ -n "$LP" ] && echo "--lp $LP" || true)
 
 echo ""
-echo "Evaluation complete. Results written to scoring/intermediate/comet_scores.json"
+echo "Evaluation complete. Results written to $SCORES_OUTPUT"

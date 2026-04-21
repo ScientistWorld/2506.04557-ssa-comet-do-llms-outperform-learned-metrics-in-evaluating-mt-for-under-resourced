@@ -9,7 +9,7 @@ SSA-COMET (Self-Supervised Assessment COMET for African MT Evaluation) is a fami
 ## Approach
 
 ### Architecture
-- **Base encoder**: AfroXLMR-76L (76 languages including 72 African languages)
+- **Base encoder**: AfroXLMR-114L (110 African languages plus English, French, Arabic, and Portuguese)
 - **Framework**: COMET — a neural regression-based metric that encodes source, translation, and reference
 - **Output**: Score between 0 and 1 (1 = perfect translation)
 

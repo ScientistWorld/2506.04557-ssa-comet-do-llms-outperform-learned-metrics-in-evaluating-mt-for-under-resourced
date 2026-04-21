@@ -13,6 +13,8 @@ import torch
 from typing import List, Dict
 
 LOCAL_COMET_DIR = "/home/user/.local/comet"
+LOCAL_AFRO_XLMR_DIR = "/home/user/checkpoints/afro_xlmr"
+LOCAL_SSA_COMET_CKPT = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
 
 
 def _load_local_unified_metric():
@@ -68,6 +70,11 @@ def _patch_comet_encoders():
         return
     orig = xlmr_mod.XLMREncoder.__init__
     def patched(self, pretrained_model, load_pretrained_weights=True, local_files_only=False):
+        if str(pretrained_model) in {
+            "Davlan/afro-xlmr-large-76L",
+            "afro-xlmr-large-76L",
+        } and os.path.isdir(LOCAL_AFRO_XLMR_DIR):
+            pretrained_model = LOCAL_AFRO_XLMR_DIR
         if os.path.exists(str(pretrained_model)):
             local_files_only = True
         orig(self, pretrained_model, load_pretrained_weights, local_files_only)
@@ -145,8 +152,23 @@ class CometDirectInference:
         return np.array(all_scores), elapsed
 
 
+def resolve_comet_checkpoint(model_name_or_path: str) -> str:
+    """Resolve a user-facing model identifier to a local checkpoint path."""
+    if os.path.isfile(model_name_or_path):
+        return model_name_or_path
+    if model_name_or_path in {
+        "McGill-NLP/ssa-comet-mtl",
+        "ssa-comet-mtl",
+    }:
+        return LOCAL_SSA_COMET_CKPT
+    raise ValueError(
+        "Only the released SSA-COMET-MTL checkpoint is packaged in this workspace. "
+        f"Unsupported model argument: {model_name_or_path}"
+    )
+
+
 if __name__ == "__main__":
-    ckpt = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
+    ckpt = LOCAL_SSA_COMET_CKPT
     test_data = [
         {"src": "Nadal scored seven unanswered points.",
          "mt": "Nadal sàkọọ́lẹ̀ ìforígbárí o.",

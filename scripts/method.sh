@@ -23,9 +23,9 @@ echo "========================"
 
 # Run evaluation via evaluate.sh
 if [ -n "$LP" ]; then
-    bash scripts/evaluate.sh "$MODEL" "$LP"
+    SSA_COMET_SCORES_OUTPUT="scoring/intermediate/comet_scores.json" bash scripts/evaluate.sh "$MODEL" "$LP"
 else
-    bash scripts/evaluate.sh "$MODEL"
+    SSA_COMET_SCORES_OUTPUT="scoring/intermediate/comet_scores.json" bash scripts/evaluate.sh "$MODEL"
 fi
 
 echo "Method evaluation complete."
