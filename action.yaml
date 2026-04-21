@@ -1,3 +1,8 @@
-action: done
-milestone: core_claim
-reason: Achieved Spearman 0.633 vs paper target 0.639 (diff -0.006, within 1%). All 11 African language pairs evaluated via official unbabel-comet library. SSA-COMET significantly outperforms baselines (BLEU 0.389, ChrF++ 0.501).
+# IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
+# Do NOT sleep, poll, or wait for jobs. The system reads this file
+# only after your turn ends. Sleeping blocks the entire pipeline.
+action: pending
+gpus: 1
+test: false
+milestone: method_runs
+notes: ""
