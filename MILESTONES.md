@@ -15,6 +15,11 @@
 - Added a shared runtime environment bootstrap that prepends PyTorch wheel CUDA/NCCL libraries to `LD_LIBRARY_PATH` for both setup verification and job execution.
 - Resubmitting is required to verify that the container can now import `torch` and reach the repaired SSA-COMET evaluation path.
 
+### [2026-04-21 09:55] - method_runs
+- Job `6c08cdfd-690` confirmed the `LD_LIBRARY_PATH` fix was applied, but `torch` still failed to import with the same NCCL symbol error.
+- Tightened the environment setup to remove the existing Torch CUDA stack and reinstall a pinned `torch==2.4.1` cu121 build before the next job.
+- Another smoke test is required before any milestone restoration because the method has still not executed on the cluster.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.

@@ -7,10 +7,32 @@ set -e
 echo "=== SSA-COMET Environment Setup ==="
 echo "Python: $(python3 --version)"
 
-# Use uv to upgrade packages (system Python has old PyTorch/transformers)
-echo "Installing/upgrading Python packages via uv..."
+# Reinstall the CUDA stack with a pinned PyTorch build. The unpinned install
+# could resolve a torch/NCCL combination that fails at import time on the job
+# nodes (`libtorch_cuda.so: undefined symbol: ncclCommWindowDeregister`).
+echo "Removing previously installed torch/CUDA wheel packages..."
+python3 -m pip uninstall -y \
+    torch \
+    triton \
+    nvidia-nccl-cu12 \
+    nvidia-cudnn-cu12 \
+    nvidia-cublas-cu12 \
+    nvidia-cuda-runtime-cu12 \
+    nvidia-cuda-nvrtc-cu12 \
+    nvidia-cufft-cu12 \
+    nvidia-curand-cu12 \
+    nvidia-cusolver-cu12 \
+    nvidia-cusparse-cu12 \
+    nvidia-cuda-cupti-cu12 \
+    2>/dev/null || true
+
+echo "Installing pinned PyTorch cu121 stack via uv..."
+uv pip install --system --index-url https://download.pytorch.org/whl/cu121 \
+    "torch==2.4.1" \
+    2>&1 | tail -5
+
+echo "Installing/upgrading remaining Python packages via uv..."
 uv pip install --system --upgrade \
-    "torch>=2.0.0" \
     "transformers>=4.40.0" \
     numpy \
     scipy \
@@ -68,6 +90,7 @@ fi
 echo "=== Verifying installations ==="
 python3 -c "import numpy; print('numpy:', numpy.__version__)"
 python3 -c "import torch; print('torch:', torch.__version__, '| CUDA:', torch.cuda.is_available())"
+python3 -m pip show torch nvidia-nccl-cu12 | sed -n '1,40p'
 python3 -c "import scipy; print('scipy:', scipy.__version__)"
 python3 -c "import sacrebleu; print('sacrebleu:', sacrebleu.__version__)"
 python3 -c "import transformers; print('transformers:', transformers.__version__)"
