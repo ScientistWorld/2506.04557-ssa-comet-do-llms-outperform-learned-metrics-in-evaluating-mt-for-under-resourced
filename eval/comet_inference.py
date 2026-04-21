@@ -124,7 +124,7 @@ class CometDirectInference:
                         s1 = self.model.forward(**to_device(src_input)).score
                         s2 = self.model.forward(**to_device(ref_input)).score
                         s3 = self.model.forward(**to_device(full_input)).score
-                        batch_scores = s1 + s2 + s3
+                        batch_scores = torch.stack([s1, s2, s3], dim=0).mean(dim=0)
 
                 elif self.model.hparams.input_segments == ["mt", "src"]:
                     src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], False)

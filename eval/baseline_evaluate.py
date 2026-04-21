@@ -106,12 +106,10 @@ def main():
     # Add averages only (matching reference.json metric names)
     if bleu_spearman_list:
         scores["experiments"]["ssa_mte_mte"]["results"]["bleu"] = {
-            "type": "baseline",
             "spearman_r": avg_bleu_spear,
             "pearson_r": avg_bleu_pear,
         }
         scores["experiments"]["ssa_mte_mte"]["results"]["chrf++"] = {
-            "type": "baseline",
             "spearman_r": avg_chrf_spear,
             "pearson_r": avg_chrf_pear,
         }

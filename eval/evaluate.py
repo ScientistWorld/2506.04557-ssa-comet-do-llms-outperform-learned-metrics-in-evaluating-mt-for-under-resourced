@@ -24,22 +24,21 @@ from scipy.stats import spearmanr, pearsonr
 # Import from eval/ (these are standalone modules)
 from eval.data_loader import load_ssa_mte_test
 
-# ─── Direct COMET inference (fast, bypasses slow unbabel-comet) ─────────────────
-# Cache the model at module level to avoid re-loading
+# ─── COMET checkpoint inference ─────────────────────────────────────────────────
+# Cache the model at module level to avoid re-loading.
 _cached_model = None
 
 
-def _get_direct_model():
-    """Get or create the cached DirectComet model."""
+def _get_comet_model():
+    """Get or create the cached COMET checkpoint model."""
     global _cached_model
     if _cached_model is None:
         import torch
-        from eval.direct_comet import DirectComet
+        from eval.comet_inference import CometDirectInference
         ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
-        enc = '/home/user/checkpoints/afro_xlmr'
         device = 'cuda' if torch.cuda.is_available() else 'cpu'
         print(f"  Loading COMET model on {device}...")
-        _cached_model = DirectComet(enc, ckpt, device=device)
+        _cached_model = CometDirectInference(ckpt, device=device)
         print("  Model loaded.")
     return _cached_model
 
@@ -77,9 +76,9 @@ def evaluate_on_lp(
             "ref": item["ref"],
         })
 
-    # Run COMET model using direct inference (fast, GPU-accelerated)
+    # Run COMET model using the released checkpoint.
     try:
-        model = _get_direct_model()
+        model = _get_comet_model()
         scores_raw, _ = model.predict_batch(comet_data, batch_size=16)
         comet_scores = np.array(scores_raw)
     except Exception as e:
@@ -264,19 +263,10 @@ def main():
         }
     }
 
-    # Add per-LP COMET results
-    for lp, result in all_results.items():
-        if "error" not in result:
-            scores["experiments"]["ssa_mte_mte"]["results"][f"ssa_comet_{lp}"] = {
-                "type": "proposed",
-                "spearman_r": result["spearman_r"],
-                "pearson_r": result["pearson_r"],
-            }
-
-    # Add aggregate COMET result
+    # Add aggregate COMET result only. scores.json should mirror reference.json
+    # method keys and contain numeric metrics only.
     if spearman_list:
         scores["experiments"]["ssa_mte_mte"]["results"]["ssa_comet_mtl"] = {
-            "type": "proposed",
             "spearman_r": float(avg_spearman),
             "pearson_r": float(avg_pearson),
         }

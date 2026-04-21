@@ -36,65 +36,32 @@ python3 -c "
 import json
 import os
 
-# Key mapping: old intermediate keys -> expected keys
-KEY_MAP = {
-    'bleu_baseline': 'bleu',
-    'chrf_baseline': 'chrf++',
-}
+ALLOWED_METHODS = {'bleu', 'chrf++', 'ssa_comet_mtl'}
 
-def deep_merge(base, overlay):
-    '''Merge overlay into base (overlay wins on conflict).'''
-    for exp_name, exp_data in overlay.items():
-        if exp_name not in base:
-            base[exp_name] = exp_data
-        else:
-            if 'results' in exp_data and 'results' in base[exp_name]:
-                base[exp_name]['results'].update(exp_data['results'])
-    return base
-
-def remap_keys(obj):
-    '''Remap result keys to match reference.json naming.'''
-    if isinstance(obj, dict):
-        if 'results' in obj:
-            results = obj['results']
-            for old_key, new_key in KEY_MAP.items():
-                if old_key in results and new_key not in results:
-                    results[new_key] = results.pop(old_key)
-        for v in obj.values():
-            remap_keys(v)
-    elif isinstance(obj, list):
-        for item in obj:
-            remap_keys(item)
+def extract_results(path):
+    if not os.path.exists(path):
+        return {}
+    with open(path) as f:
+        payload = json.load(f)
+    experiments = payload.get('experiments', payload)
+    results = experiments.get('ssa_mte_mte', {}).get('results', {})
+    cleaned = {}
+    for method, metrics in results.items():
+        if method not in ALLOWED_METHODS or not isinstance(metrics, dict):
+            continue
+        cleaned[method] = {
+            key: value for key, value in metrics.items()
+            if isinstance(value, (int, float))
+        }
+    return cleaned
 
 baseline_file = 'scoring/intermediate/baseline_scores.json'
 comet_file = 'scoring/intermediate/comet_scores.json'
 scores_file = 'scoring/scores.json'
 
-# Initialize with reference structure for the ssa_mte_mte experiment
 scores = {'experiments': {'ssa_mte_mte': {'results': {}}}}
-
-# Merge baseline (with key remapping)
-if os.path.exists(baseline_file):
-    with open(baseline_file) as f:
-        baseline_data = json.load(f)
-    remap_keys(baseline_data)
-    if 'experiments' in baseline_data:
-        scores['experiments'] = deep_merge(scores.get('experiments', {}), baseline_data['experiments'])
-    else:
-        scores['experiments'] = deep_merge(scores.get('experiments', {}), baseline_data)
-    print('  Merged baseline results (with key remapping)')
-
-# Merge COMET
-if os.path.exists(comet_file):
-    with open(comet_file) as f:
-        comet_data = json.load(f)
-    if 'experiments' in comet_data:
-        scores['experiments'] = deep_merge(scores.get('experiments', {}), comet_data['experiments'])
-    else:
-        scores['experiments'] = deep_merge(scores.get('experiments', {}), comet_data)
-    print('  Merged COMET results')
-else:
-    print('  WARNING: comet_scores.json not found - skipping COMET results')
+scores['experiments']['ssa_mte_mte']['results'].update(extract_results(baseline_file))
+scores['experiments']['ssa_mte_mte']['results'].update(extract_results(comet_file))
 
 with open(scores_file, 'w') as f:
     json.dump(scores, f, indent=2)
@@ -109,7 +76,9 @@ for exp_name, exp_data in scores.get('experiments', {}).items():
     for method, results in exp_data.get('results', {}).items():
         sr = results.get('spearman_r', 'N/A')
         pr = results.get('pearson_r', 'N/A')
-        print(f'  {method}: Spearman={sr:.3f if isinstance(sr, float) else sr}, Pearson={pr:.3f if isinstance(pr, float) else pr}')
+        sr_text = f'{sr:.3f}' if isinstance(sr, (int, float)) else str(sr)
+        pr_text = f'{pr:.3f}' if isinstance(pr, (int, float)) else str(pr)
+        print(f'  {method}: Spearman={sr_text}, Pearson={pr_text}')
 "
 
 echo ""
