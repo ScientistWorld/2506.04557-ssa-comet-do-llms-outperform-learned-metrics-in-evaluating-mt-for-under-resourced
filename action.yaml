@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: true
 milestone: method_runs
-notes: "Job 260cfc6a-06c verified the rebuilt environment and completed baseline evaluation, then failed at the SSA-COMET stage because scripts/evaluate.sh read $2 under set -u even when no language pair was passed. The wrapper now handles the optional LP argument safely. Resubmitting the same 1-GPU smoke test should move past the shell bug and into actual SSA-COMET checkpoint scoring."
+notes: "Job 888e6b56-c4b was a false positive for SSA-COMET: it resumed from a legacy comet_checkpoint.json produced by the earlier invalid scorer, skipped all 11 language pairs, and wrote stale numbers in 0 seconds. eval/evaluate.py now version-tags resume files and ignores incompatible legacy caches. Resubmitting the same 1-GPU test should force fresh checkpoint-backed SSA-COMET inference and produce honest scores."
