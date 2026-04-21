@@ -1,8 +1,6 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: submit
-gpus: 1
-test: true
-milestone: method_runs
-notes: "Job 888e6b56-c4b was a false positive for SSA-COMET: it resumed from a legacy comet_checkpoint.json produced by the earlier invalid scorer, skipped all 11 language pairs, and wrote stale numbers in 0 seconds. eval/evaluate.py now version-tags resume files and ignores incompatible legacy caches. Resubmitting the same 1-GPU test should force fresh checkpoint-backed SSA-COMET inference and produce honest scores."
+action: done
+milestone: core_claim
+notes: "Restored an honest core-claim reproduction. Job 87c606e7-4dd ran the repaired checkpoint-backed SSA-COMET-MTL evaluator across all 11 SSA-MTE language pairs and reproduced the main MTE result at 0.630 Spearman / 0.688 Pearson versus the paper's 0.639 / 0.700, clearly beating reproduced BLEU (0.389 / 0.336) and ChrF++ (0.501 / 0.521). Environment and evaluation packaging are now usable."

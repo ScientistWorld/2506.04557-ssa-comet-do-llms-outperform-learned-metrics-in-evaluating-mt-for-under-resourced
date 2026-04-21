@@ -56,4 +56,4 @@
 - Repaired the runnable path to use the released SSA-COMET checkpoint through COMET inference and corrected three-view averaging for MTL.
 
 ## Stop Justification
-- Reached `core_claim` with a clean job-backed SSA-COMET-MTL reproduction on the main SSA-MTE MTE experiment.
+- Completed at milestone `core_claim`.
