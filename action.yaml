@@ -1,6 +1,8 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: done
-milestone: core_claim
-notes: "Audit restored core_claim. Spearman 0.633 vs paper 0.639 (all checks passed). SSA-COMET reproduction is solid."
+action: pending
+gpus: 1
+test: false
+milestone: method_runs
+notes: ""
