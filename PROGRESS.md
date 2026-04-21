@@ -11,6 +11,7 @@
 - The runtime no longer prepends `/home/user/.local` to `PYTHONPATH`, so container-installed `transformers`, `huggingface_hub`, and `requests` will not be shadowed by the broken user-local package dump.
 - `environment/setup.sh` now uses `set -euo pipefail` and logs installs explicitly, so package installation failures can no longer be hidden by `| tail`.
 - The environment resolver failure is now diagnosed precisely: `unbabel-comet==2.2.4` requires `pytorch-lightning>=2.0`, so the old `pytorch-lightning==1.7.7` pin could never build successfully.
+- The repaired environment now builds cleanly on the cluster: the latest job imported `torch 2.4.1+cu121`, `transformers 4.41.2`, and `comet 2.2.4`, ran the full BLEU / ChrF++ baseline pass, and reached the SSA-COMET method entrypoint.
 
 ## Results Achieved
 
@@ -37,6 +38,7 @@
 8. Job `c8533164-7e3` revealed that `environment/setup.sh` was still not enforcing the pinned stack because every `uv pip install ... | tail -5` pipeline masked installer failures. The job therefore ran with stale `torch==1.13.1`, `numpy==2.x`, and an incompatible `transformers/comet` stack.
 9. The most recent submitted jobs before that did not pick up the repaired runtime path, so they are not evidence about the current codebase.
 10. The first explicit environment build failure after that was not transient: the second `uv pip install` in `environment/setup.sh` was unsatisfiable because `unbabel-comet==2.2.4` depends on `pytorch-lightning>=2.0.0` while the script pinned `pytorch-lightning==1.7.7`. The installer wrapper now prints logs on failure, and the setup pins have been updated to a resolver-compatible `pytorch-lightning>=2.0,<2.5` / `torchmetrics<1.5` stack while keeping `torch==2.4.1` fixed to cu121.
+11. Job `260cfc6a-06c` finally cleared environment setup and baseline execution, then failed immediately on a shell bug in `scripts/evaluate.sh`: with `set -u`, the script read `$2` unconditionally even when called as `bash scripts/evaluate.sh "$MODEL"`. The interface is now hardened with `LP=\"${2:-}\"` and an explicit optional-argument array.
 
 ## Deviations from Paper
 

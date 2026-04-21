@@ -19,15 +19,20 @@
 #   ./evaluate.sh McGill-NLP/ssa-comet-mtl     # specify model
 #   ./evaluate.sh McGill-NLP/ssa-comet-mtl eng-amh  # evaluate specific LP
 
-set -e
+set -euo pipefail
 
 cd /home/user
 source /home/user/scripts/common_env.sh
 
 # Default model
 MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
-LP="$2"
+LP="${2:-}"
 SCORES_OUTPUT="${SSA_COMET_SCORES_OUTPUT:-scoring/scores.json}"
+
+EXTRA_ARGS=()
+if [ -n "$LP" ]; then
+    EXTRA_ARGS+=(--lp "$LP")
+fi
 
 mkdir -p scoring/predictions scoring/intermediate
 
@@ -40,7 +45,7 @@ python3 /home/user/eval/evaluate.py \
     --model "$MODEL" \
     --scores-output "$SCORES_OUTPUT" \
     --output-dir "scoring/predictions" \
-    $([ -n "$LP" ] && echo "--lp $LP" || true)
+    "${EXTRA_ARGS[@]}"
 
 echo ""
 echo "Evaluation complete. Results written to $SCORES_OUTPUT"

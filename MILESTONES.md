@@ -35,6 +35,11 @@
 - Dry-run resolution identified the real incompatibility: `unbabel-comet==2.2.4` requires `pytorch-lightning>=2.0`, so the old `pytorch-lightning==1.7.7` pin could never succeed.
 - Updated `environment/setup.sh` to print installer logs even on failure and switched the COMET stack to resolver-compatible pins while keeping `torch==2.4.1` on the cu121 wheel index for the next rebuild.
 
+### [2026-04-21 10:40] - method_runs
+- Job `260cfc6a-06c` confirmed the environment rebuild is now working on-cluster: `torch 2.4.1+cu121`, `transformers 4.41.2`, and `comet 2.2.4` all imported successfully.
+- The reproduction script completed the full BLEU / ChrF++ baseline pass over all 11 SSA-MTE language pairs and then entered the SSA-COMET method stage.
+- The remaining failure was a shell interface bug in `scripts/evaluate.sh` (`$2` read under `set -u` when no language pair was passed), which is now fixed before the next resubmission.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.
