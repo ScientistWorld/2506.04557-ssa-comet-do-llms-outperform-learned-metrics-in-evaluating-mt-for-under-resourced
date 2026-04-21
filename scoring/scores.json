@@ -4,18 +4,18 @@
       "results": {
         "ssa_comet_mtl": {
           "type": "proposed",
-          "spearman_r": 0.625423802238066,
-          "pearson_r": 0.6666311286871389
+          "spearman_r": 0.6224545454545455,
+          "pearson_r": 0.6460909090909092
         },
         "bleu": {
           "type": "baseline",
-          "spearman_r": 0.3756434337134405,
-          "pearson_r": 0.32355210690267777
+          "spearman_r": 0.3692727272727273,
+          "pearson_r": 0.3692727272727273
         },
         "chrf++": {
           "type": "baseline",
-          "spearman_r": 0.4898300887694697,
-          "pearson_r": 0.4905666533893306
+          "spearman_r": 0.4855454545454545,
+          "pearson_r": 0.4855454545454545
         }
       }
     }
