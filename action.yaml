@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: true
 milestone: method_runs
-notes: "Smoke-test the repaired container runtime on 1 GPU: verify torch imports with wheel CUDA/NCCL libraries, then run the full BLEU/ChrF++ + SSA-COMET-MTL reproduction path and validate scoring/scores.json."
+notes: "Smoke-test the rebuilt container runtime on 1 GPU after pinning torch==2.4.1 cu121 in environment/setup.sh. Goal: verify torch imports cleanly, then run the full BLEU/ChrF++ + SSA-COMET-MTL reproduction path and validate scoring/scores.json."
