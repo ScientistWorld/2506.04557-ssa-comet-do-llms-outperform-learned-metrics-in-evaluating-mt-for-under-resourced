@@ -3,6 +3,6 @@
 # only after your turn ends. Sleeping blocks the entire pipeline.
 action: submit
 gpus: 1
-test: false
+test: true
 milestone: method_runs
-notes: "Run the repaired end-to-end reproduction on 1 GPU: BLEU/ChrF++ baselines plus SSA-COMET-MTL evaluation from the released checkpoint with local encoder redirection, then write and validate scoring/scores.json."
+notes: "Smoke-test the repaired container runtime on 1 GPU: verify torch imports with wheel CUDA/NCCL libraries, then run the full BLEU/ChrF++ + SSA-COMET-MTL reproduction path and validate scoring/scores.json."
