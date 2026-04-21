@@ -3,14 +3,12 @@
     "ssa_mte_mte": {
       "results": {
         "bleu": {
-          "type": "baseline",
           "spearman_r": 0.38860541463984427,
-          "pearson_r": 0.33590271976584896
+          "pearson_r": 0.3359027197658489
         },
         "chrf++": {
-          "type": "baseline",
           "spearman_r": 0.5010389238746483,
-          "pearson_r": 0.5211548265442181
+          "pearson_r": 0.521154826544218
         }
       }
     }

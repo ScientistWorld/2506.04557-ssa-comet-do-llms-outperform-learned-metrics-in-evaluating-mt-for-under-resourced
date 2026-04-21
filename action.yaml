@@ -5,4 +5,4 @@ action: submit
 gpus: 1
 test: true
 milestone: method_runs
-notes: "Smoke-test the runtime after removing /home/user/.local from PYTHONPATH and resolving COMET from the installed package location. Goal: get past transformers/huggingface imports, then run the full BLEU/ChrF++ + SSA-COMET-MTL reproduction path and validate scoring/scores.json."
+notes: "Environment rebuild after fixing the real setup conflict: unbabel-comet 2.2.4 requires pytorch-lightning >=2.0, so setup.sh now pins a compatible COMET/lightning stack, keeps torch 2.4.1 on cu121, and prints install logs even on failure. This submit should get past setup and reach the repaired SSA-COMET checkpoint evaluation path."
