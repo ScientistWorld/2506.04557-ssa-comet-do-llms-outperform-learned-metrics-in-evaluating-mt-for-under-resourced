@@ -15,9 +15,10 @@
 # This file is read by the system for automated comparison.
 #
 # Usage:
-#   ./evaluate.sh                              # evaluate all LPs with default model
-#   ./evaluate.sh McGill-NLP/ssa-comet-mtl     # specify model
-#   ./evaluate.sh McGill-NLP/ssa-comet-mtl eng-amh  # evaluate specific LP
+#   ./evaluate.sh                                              # evaluate all LPs with default model
+#   ./evaluate.sh McGill-NLP/ssa-comet-mtl                     # specify model
+#   ./evaluate.sh McGill-NLP/ssa-comet-mtl eng-amh             # evaluate specific LP
+#   ./evaluate.sh McGill-NLP/ssa-comet-qe --experiment qe      # run reference-free QE
 
 set -euo pipefail
 
@@ -26,7 +27,30 @@ source /home/user/scripts/common_env.sh
 
 # Default model
 MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
-LP="${2:-}"
+shift || true
+LP=""
+EXPERIMENT="mte"
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --experiment)
+            EXPERIMENT="${2:?missing experiment value}"
+            shift 2
+            ;;
+        --experiment=*)
+            EXPERIMENT="${1#*=}"
+            shift
+            ;;
+        *)
+            if [ -z "$LP" ]; then
+                LP="$1"
+            else
+                echo "Unexpected argument: $1" >&2
+                exit 2
+            fi
+            shift
+            ;;
+    esac
+done
 SCORES_OUTPUT="${SSA_COMET_SCORES_OUTPUT:-scoring/scores.json}"
 
 EXTRA_ARGS=()
@@ -39,10 +63,12 @@ mkdir -p scoring/predictions scoring/intermediate
 echo "=== SSA-COMET Evaluation ==="
 echo "Model: $MODEL"
 echo "Language pair: ${LP:-all}"
+echo "Experiment: $EXPERIMENT"
 echo "================================"
 
 python3 /home/user/eval/evaluate.py \
     --model "$MODEL" \
+    --experiment "$EXPERIMENT" \
     --scores-output "$SCORES_OUTPUT" \
     --output-dir "scoring/predictions" \
     "${EXTRA_ARGS[@]}"

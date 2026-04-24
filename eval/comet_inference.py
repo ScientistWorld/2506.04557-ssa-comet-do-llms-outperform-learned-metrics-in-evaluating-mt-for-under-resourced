@@ -11,9 +11,7 @@ os.environ.setdefault("COMET_CACHE_DIR", "/home/user/data/downloads/hf_cache")
 import numpy as np
 import torch
 from typing import List, Dict
-
-LOCAL_AFRO_XLMR_DIR = "/home/user/data/downloads/afro_xlmr"
-LOCAL_SSA_COMET_CKPT = "/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"
+from eval.comet_paths import QE_ALIASES, MTL_ALIASES, get_local_encoder_dir, get_packaged_checkpoint
 
 
 def _resolve_comet_dir() -> str:
@@ -85,11 +83,12 @@ def _patch_comet_encoders():
         return
     orig = xlmr_mod.XLMREncoder.__init__
     def patched(self, pretrained_model, load_pretrained_weights=True, local_files_only=False):
+        local_encoder_dir = get_local_encoder_dir()
         if str(pretrained_model) in {
             "Davlan/afro-xlmr-large-76L",
             "afro-xlmr-large-76L",
-        } and os.path.isdir(LOCAL_AFRO_XLMR_DIR):
-            pretrained_model = LOCAL_AFRO_XLMR_DIR
+        } and local_encoder_dir and local_encoder_dir.is_dir():
+            pretrained_model = str(local_encoder_dir)
         if os.path.exists(str(pretrained_model)):
             local_files_only = True
         orig(self, pretrained_model, load_pretrained_weights, local_files_only)
@@ -120,7 +119,7 @@ class CometDirectInference:
         print(f"  Input segments: {self.model.hparams.input_segments}")
         print(f"  Layerwise attention: {self.model.layerwise_attention}")
 
-    def predict_batch(self, samples: List[Dict], batch_size: int = 16):
+    def predict_batch(self, samples: List[Dict], batch_size: int = 16, mode: str = "auto"):
         """Run COMET. Returns (scores, elapsed_time)."""
         all_scores = []
         t0 = time.time()
@@ -128,16 +127,30 @@ class CometDirectInference:
         with torch.no_grad():
             for i in range(0, len(samples), batch_size):
                 batch = samples[i:i + batch_size]
-                inputs = {k: [d[k] for d in batch] for k in ["src", "mt", "ref"]}
+                batch_mode = mode
+                if batch_mode == "auto":
+                    batch_mode = "qe" if any("ref" not in sample for sample in batch) else "mte"
+
+                inputs = {
+                    "src": [d["src"] for d in batch],
+                    "mt": [d["mt"] for d in batch],
+                }
+                if batch_mode == "mte":
+                    inputs["ref"] = [d["ref"] for d in batch]
 
                 mt_seq = self.model.encoder.prepare_sample(inputs["mt"], False, None)
                 src_seq = self.model.encoder.prepare_sample(inputs["src"], False, None)
-                ref_seq = self.model.encoder.prepare_sample(inputs["ref"], False, None)
 
                 def to_device(d):
                     return {k: v.to(self.device) for k, v in d.items()}
 
-                if self.model.hparams.input_segments == ["mt", "src", "ref"]:
+                if batch_mode == "qe":
+                    src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], False)
+                    with torch.no_grad():
+                        batch_scores = self.model.forward(**to_device(src_input)).score
+
+                elif self.model.hparams.input_segments == ["mt", "src", "ref"]:
+                    ref_seq = self.model.encoder.prepare_sample(inputs["ref"], False, None)
                     src_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq], False)
                     ref_input, _, _ = self.model.encoder.concat_sequences([mt_seq, ref_seq], False)
                     full_input, _, _ = self.model.encoder.concat_sequences([mt_seq, src_seq, ref_seq], False)
@@ -171,19 +184,18 @@ def resolve_comet_checkpoint(model_name_or_path: str) -> str:
     """Resolve a user-facing model identifier to a local checkpoint path."""
     if os.path.isfile(model_name_or_path):
         return model_name_or_path
-    if model_name_or_path in {
-        "McGill-NLP/ssa-comet-mtl",
-        "ssa-comet-mtl",
-    }:
-        return LOCAL_SSA_COMET_CKPT
+    if model_name_or_path in MTL_ALIASES | QE_ALIASES:
+        ckpt = get_packaged_checkpoint(model_name_or_path)
+        if ckpt:
+            return str(ckpt)
     raise ValueError(
-        "Only the released SSA-COMET-MTL checkpoint is packaged in this workspace. "
+        "Only the released SSA-COMET MTL/QE checkpoints are supported in this workspace. "
         f"Unsupported model argument: {model_name_or_path}"
     )
 
 
 if __name__ == "__main__":
-    ckpt = LOCAL_SSA_COMET_CKPT
+    ckpt = resolve_comet_checkpoint("McGill-NLP/ssa-comet-mtl")
     test_data = [
         {"src": "Nadal scored seven unanswered points.",
          "mt": "Nadal sàkọọ́lẹ̀ ìforígbárí o.",

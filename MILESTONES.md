@@ -50,6 +50,11 @@
 - The reproduced score is close to the paper’s reported `0.639 / 0.700` and clearly outperforms the reproduced BLEU (`0.389 / 0.336`) and ChrF++ (`0.501 / 0.521`) baselines.
 - This is sufficient to restore `core_claim`: the released SSA-COMET-MTL checkpoint, evaluated through the repaired honest pipeline, supports the paper’s central claim on SSA-MTE.
 
+### [2026-04-24 13:47] - core_claim
+- Repaired the packaged artifact resolver so both `data/downloads/` and the existing local `checkpoints/` layout work, instead of assuming one stale path.
+- Extended the evaluator and the train/test split benchmark to support the paper's QE setting for the released unified MTL checkpoint by disabling the reference input at inference time.
+- Prepared a new GPU job that will score `bleu`, `chrf++`, `ssa_comet_mtl`, and `ssa_comet_mtl_qe` on both the train and held-out test MT-system splits; milestone stays at `core_claim` until those QE results actually run.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.

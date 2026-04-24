@@ -3,8 +3,11 @@
 ## What Works
 
 - Paper analysis is complete and the workspace already contains the SSA-MTE test split plus the released SSA-COMET-MTL checkpoint and encoder files.
+- The artifact resolver is now robust to both packaged `data/downloads/` paths and the existing local `checkpoints/` layout, so the same code works in the current workspace and on a fresh clone after `scripts/download.sh`.
 - Baseline evaluation is implemented in `eval/baseline_evaluate.py` and computes BLEU / ChrF++ on the 11 SSA-MTE language pairs.
 - The repaired method path now routes through `eval/comet_inference.py`, which loads the released COMET Lightning checkpoint and preserves the trained encoder weights instead of the earlier partial reimplementation.
+- The evaluator now supports honest reference-free QE scoring by running the released SSA-COMET-MTL checkpoint in pair-only mode, matching the paper's "disable the reference at inference time" QE protocol for the unified MTL model.
+- The train/test split evaluators now emit both `ssa_mte_mte` and `ssa_mte_qe` experiments instead of silently dropping QE from the packaged benchmark.
 - `scripts/run.sh` now executes the full reproduction path without the deleted `eval/comet_eval.py` entrypoint or the stale `/home/user/venv` dependency.
 - The runtime environment now prepends PyTorch wheel CUDA/NCCL libraries before importing `torch`, which addresses the container's host-vs-wheel NCCL symbol conflict.
 - `environment/setup.sh` now forcibly reinstalls a pinned `torch==2.4.1` cu121 stack instead of leaving Torch unpinned, so future container overlays should not resolve to an incompatible Torch/NCCL combination.
@@ -24,9 +27,10 @@
 
 ## What Remains
 
-1. Reproduce the QE experiment (`ssa_mte_qe`) with the released QE-capable checkpoint or a faithful local equivalent.
-2. Reproduce secondary ablations such as the WMT-data comparison in `ssa_mte_ablation_wmt`.
-3. Retrain from scratch if full training reproduction is needed beyond checkpoint-backed evaluation.
+1. Run the newly wired QE evaluation and confirm that `ssa_comet_mtl_qe` reproduces the paper's reference-free result closely enough to claim `core_claim_plus`.
+2. Optionally fetch and score the separate public `McGill-NLP/ssa-comet-qe` checkpoint if bandwidth permits; the current job focuses on the released MTL checkpoint because the login-node transfer rate to the QE checkpoint was too slow to rely on this turn.
+3. Reproduce secondary ablations such as the WMT-data comparison in `ssa_mte_ablation_wmt`.
+4. Retrain from scratch if full training reproduction is needed beyond checkpoint-backed evaluation.
 
 ## Issues Encountered
 
@@ -43,8 +47,10 @@
 11. Job `260cfc6a-06c` finally cleared environment setup and baseline execution, then failed immediately on a shell bug in `scripts/evaluate.sh`: with `set -u`, the script read `$2` unconditionally even when called as `bash scripts/evaluate.sh "$MODEL"`. The interface is now hardened with `LP=\"${2:-}\"` and an explicit optional-argument array.
 12. Job `888e6b56-c4b` exited successfully but did not recompute SSA-COMET predictions. `eval/evaluate.py` resumed from the legacy `scoring/intermediate/comet_checkpoint.json` cache, skipped every LP in 0 seconds, and wrote stale scores from the earlier non-faithful scorer. The evaluator now version-tags resume files and ignores incompatible legacy checkpoints so the next run will force a fresh checkpoint-backed evaluation.
 13. Job `87c606e7-4dd` resolved the last integrity issue: it ignored the legacy resume cache, recomputed all 11 language pairs in 327 seconds on GPU, and produced fresh checkpoint-backed results that support the paper’s core claim.
+14. The packaged benchmark had regressed structurally after the last turn: `data/downloads/` was missing locally, the split evaluators only emitted `ssa_mte_mte`, and the default `run.sh` path could no longer exercise QE at all. Those integrity gaps are now repaired in code, but the new QE-capable path still needs a confirming job run.
 
 ## Deviations from Paper
 
 1. This reproduction currently evaluates the released SSA-COMET checkpoint rather than retraining from scratch on the full paper pipeline. That is sufficient for validating the released method if the checkpoint-backed evaluation reproduces the reported MTE behavior, but it does not yet cover the full training contribution.
 2. The paper describes the best SSA-COMET-MTL model with AfroXLMR-114L, while the released public `McGill-NLP/ssa-comet-mtl` artifact bundled in this workspace reports an AfroXLMR-76L base. The evaluation run therefore validates the released checkpoint faithfully, but it may not be numerically identical to the exact paper model.
+3. The next submitted job evaluates QE via the released unified `ssa-comet-mtl` checkpoint in pair-only mode, which is faithful to the paper's Table 4 protocol for MTL-QE. The separate public `ssa-comet-qe` checkpoint is referenced in `scripts/download.sh` and `scripts/reproduce.sh`, but it was not fetched locally this turn because the observed download throughput on the login node was too low to complete responsibly before submission.

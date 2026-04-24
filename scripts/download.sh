@@ -1,4 +1,6 @@
 #!/bin/bash
+# Estimated download: ~6.6 GB (SSA-MTE test shards + SSA-COMET-MTL + SSA-COMET-QE + AfroXLMR-76L).
+# Estimated disk usage after download: ~6.6 GB.
 # Download the public artifacts needed to run the packaged SSA-COMET method.
 
 set -euo pipefail
@@ -10,9 +12,10 @@ DOWNLOAD_ROOT="/home/user/data/downloads"
 HF_CACHE_DIR="${DOWNLOAD_ROOT}/hf_cache"
 DATASET_DIR="${DOWNLOAD_ROOT}/SSA-MTE"
 COMET_DIR="${DOWNLOAD_ROOT}/ssa_comet_mtl"
+QE_DIR="${DOWNLOAD_ROOT}/ssa_comet_qe"
 ENCODER_DIR="${DOWNLOAD_ROOT}/afro_xlmr"
 
-mkdir -p "$HF_CACHE_DIR" "$DATASET_DIR" "$COMET_DIR" "$ENCODER_DIR"
+mkdir -p "$HF_CACHE_DIR" "$DATASET_DIR" "$COMET_DIR" "$QE_DIR" "$ENCODER_DIR"
 
 echo "=== SSA-COMET Download Script ==="
 echo "Target directory: ${DOWNLOAD_ROOT}"
@@ -56,7 +59,17 @@ else
 fi
 
 echo ""
-echo "[3/3] Downloading AfroXLM-R encoder..."
+echo "[3/4] Downloading SSA-COMET-QE checkpoint..."
+if [ ! -s "${QE_DIR}/checkpoints/model.ckpt" ]; then
+    HF_HOME="$HF_CACHE_DIR" TRANSFORMERS_CACHE="$HF_CACHE_DIR" huggingface-cli download McGill-NLP/ssa-comet-qe \
+        checkpoints/model.ckpt \
+        --local-dir "$QE_DIR"
+else
+    echo "  McGill-NLP/ssa-comet-qe: already exists"
+fi
+
+echo ""
+echo "[4/4] Downloading AfroXLM-R encoder..."
 if [ ! -s "${ENCODER_DIR}/model.safetensors" ] || [ ! -s "${ENCODER_DIR}/spiece.model" ]; then
     HF_HOME="$HF_CACHE_DIR" TRANSFORMERS_CACHE="$HF_CACHE_DIR" huggingface-cli download Davlan/afro-xlmr-large-76L \
         model.safetensors \

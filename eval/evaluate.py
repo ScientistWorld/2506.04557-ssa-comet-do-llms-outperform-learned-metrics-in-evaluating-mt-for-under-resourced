@@ -22,6 +22,7 @@ import numpy as np
 from scipy.stats import spearmanr, pearsonr
 
 # Import from eval/ (these are standalone modules)
+from eval.comet_paths import infer_method_name
 from eval.data_loader import load_ssa_mte_test
 
 # ─── COMET checkpoint inference ─────────────────────────────────────────────────
@@ -102,7 +103,8 @@ def evaluate_on_lp(
     lp: str,
     model_name: str,
     test_data: List[Dict],
-    output_path: Optional[str] = None
+    output_path: Optional[str] = None,
+    experiment: str = "mte",
 ) -> Dict:
     """
     Evaluate SSA-COMET on a single language pair.
@@ -125,16 +127,18 @@ def evaluate_on_lp(
     # Prepare data for COMET
     comet_data = []
     for item in test_data:
-        comet_data.append({
+        payload = {
             "src": item["src"],
             "mt": item["mt"],
-            "ref": item["ref"],
-        })
+        }
+        if experiment == "mte":
+            payload["ref"] = item["ref"]
+        comet_data.append(payload)
 
     # Run COMET model using the released checkpoint.
     try:
         model = _get_named_comet_model(model_name)
-        scores_raw, _ = model.predict_batch(comet_data, batch_size=16)
+        scores_raw, _ = model.predict_batch(comet_data, batch_size=16, mode=experiment)
         comet_scores = np.array(scores_raw)
     except Exception as e:
         print(f"  ERROR: COMET inference failed for {lp}: {e}")
@@ -161,10 +165,11 @@ def evaluate_on_lp(
             "input_id": item.get("input_id", f"{lp}_{i}"),
             "src": item["src"],
             "mt": item["mt"],
-            "ref": item["ref"],
             "human_zscore": float(human_scores[i]),
             "comet_score": float(comet_scores[i]),
         })
+        if "ref" in item:
+            predictions[-1]["ref"] = item["ref"]
 
     result = {
         "lp": lp,
@@ -194,6 +199,8 @@ def main():
                         help="Directory to save predictions")
     parser.add_argument("--scores-output", default="scoring/intermediate/comet_scores.json",
                         help="Output path for scores.json")
+    parser.add_argument("--experiment", choices=["mte", "qe"], default="mte",
+                        help="Run reference-based MTE or reference-free QE evaluation")
     parser.add_argument("--subset", default=None,
                         help="Evaluate on a subset of LPs (comma-separated)")
     parser.add_argument("--checkpoint", default="scoring/intermediate/comet_checkpoint.json",
@@ -271,7 +278,7 @@ def main():
             continue
 
         output_path = os.path.join(args.output_dir, f"{lp}_predictions.json")
-        result = evaluate_on_lp(lp, args.model, test_data, output_path)
+        result = evaluate_on_lp(lp, args.model, test_data, output_path, experiment=args.experiment)
         lp_elapsed = time.time() - lp_start
         print(f"  [{lp}] done in {lp_elapsed:.0f}s")
 
@@ -308,7 +315,7 @@ def main():
     # Write scores.json in the same format as reference.json
     scores = {
         "experiments": {
-            "ssa_mte_mte": {
+            f"ssa_mte_{args.experiment}": {
                 "results": {}
             }
         }
@@ -317,7 +324,7 @@ def main():
     # Add aggregate COMET result only. scores.json should mirror reference.json
     # method keys and contain numeric metrics only.
     if spearman_list:
-        scores["experiments"]["ssa_mte_mte"]["results"]["ssa_comet_mtl"] = {
+        scores["experiments"][f"ssa_mte_{args.experiment}"]["results"][infer_method_name(args.model, args.experiment)] = {
             "spearman_r": float(avg_spearman),
             "pearson_r": float(avg_pearson),
         }

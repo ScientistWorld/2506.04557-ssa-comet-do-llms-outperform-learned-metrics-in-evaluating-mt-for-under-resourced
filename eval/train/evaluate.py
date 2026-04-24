@@ -32,6 +32,7 @@ from scipy.stats import spearmanr, pearsonr
 # Add parent directory to path for data_loader import
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from eval.baseline_metrics import compute_bleu, compute_chrf
+from eval.comet_paths import infer_method_name, get_packaged_checkpoint
 from eval.data_loader import load_ssa_mte_test
 
 # All language pairs from the paper's main evaluation
@@ -59,8 +60,11 @@ TRAIN_SYSTEMS = {
 
 REFERENCE_PATH = Path("/home/user/scoring/reference.json")
 PACKAGED_METHODS = {
-    "ssa_comet_mtl": Path("/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"),
-    "McGill-NLP/ssa-comet-mtl": Path("/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"),
+    "ssa_comet_mtl": get_packaged_checkpoint("ssa_comet_mtl"),
+    "McGill-NLP/ssa-comet-mtl": get_packaged_checkpoint("McGill-NLP/ssa-comet-mtl"),
+    "ssa_comet_mtl_qe": get_packaged_checkpoint("ssa_comet_mtl"),
+    "ssa_comet_qe": get_packaged_checkpoint("ssa_comet_qe"),
+    "McGill-NLP/ssa-comet-qe": get_packaged_checkpoint("McGill-NLP/ssa-comet-qe"),
 }
 
 
@@ -116,6 +120,7 @@ def evaluate_method_on_lp(
     method_name: str,
     test_data: list,
     checkpoint_path: str | None = None,
+    mode: str = "mte",
 ) -> dict:
     """Evaluate a method on a single language pair (train systems only).
 
@@ -138,10 +143,13 @@ def evaluate_method_on_lp(
     elif method_name == "chrf++":
         metric_scores = np.array([compute_chrf(d["mt"], d["ref"]) for d in test_data])
     else:
-        comet_data = [{"src": d["src"], "mt": d["mt"], "ref": d["ref"]} for d in test_data]
+        comet_data = [{"src": d["src"], "mt": d["mt"]} for d in test_data]
+        if mode == "mte":
+            for i, row in enumerate(test_data):
+                comet_data[i]["ref"] = row["ref"]
         try:
             runner = get_model_runner(method_name, checkpoint_path)
-            scores_raw, _ = runner.predict_batch(comet_data, batch_size=16)
+            scores_raw, _ = runner.predict_batch(comet_data, batch_size=16, mode=mode)
             metric_scores = np.array(scores_raw)
         except Exception as e:
             return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": str(e)}
@@ -171,15 +179,21 @@ def enumerate_methods() -> list[dict]:
     checkpoint directories that contain a COMET checkpoint file.
     """
     methods = [
-        {"name": "bleu", "checkpoint_path": None},
-        {"name": "chrf++", "checkpoint_path": None},
+        {"name": "bleu", "checkpoint_path": None, "experiment": "ssa_mte_mte", "mode": "mte"},
+        {"name": "chrf++", "checkpoint_path": None, "experiment": "ssa_mte_mte", "mode": "mte"},
     ]
     seen = set()
 
     packaged_ckpt = PACKAGED_METHODS["ssa_comet_mtl"]
-    if packaged_ckpt.is_file():
-        methods.append({"name": "ssa_comet_mtl", "checkpoint_path": str(packaged_ckpt)})
+    if packaged_ckpt and packaged_ckpt.is_file():
+        methods.append({"name": "ssa_comet_mtl", "checkpoint_path": str(packaged_ckpt), "experiment": "ssa_mte_mte", "mode": "mte"})
+        methods.append({"name": "ssa_comet_mtl_qe", "checkpoint_path": str(packaged_ckpt), "experiment": "ssa_mte_qe", "mode": "qe"})
         seen.add(str(packaged_ckpt.resolve()))
+
+    packaged_qe_ckpt = PACKAGED_METHODS["ssa_comet_qe"]
+    if packaged_qe_ckpt and packaged_qe_ckpt.is_file():
+        methods.append({"name": "ssa_comet_qe", "checkpoint_path": str(packaged_qe_ckpt), "experiment": "ssa_mte_qe", "mode": "qe"})
+        seen.add(str(packaged_qe_ckpt.resolve()))
 
     checkpoints_dir = Path("/home/user/checkpoints")
     if not checkpoints_dir.exists():
@@ -191,7 +205,7 @@ def enumerate_methods() -> list[dict]:
             continue
         ckpt = d / "checkpoints" / "model.ckpt"
         if ckpt.is_file() and str(ckpt.resolve()) not in seen:
-            discovered.append({"name": d.name, "checkpoint_path": str(ckpt)})
+            discovered.append({"name": infer_method_name(str(ckpt), "mte"), "checkpoint_path": str(ckpt), "experiment": "ssa_mte_mte", "mode": "mte"})
 
     methods.extend(discovered)
     return methods
@@ -202,22 +216,29 @@ def resolve_requested_methods(requested_methods: list[str]) -> list[dict]:
     resolved = []
     for method_name in requested_methods:
         if method_name in {"bleu", "chrf++"}:
-            resolved.append({"name": method_name, "checkpoint_path": None})
+            resolved.append({"name": method_name, "checkpoint_path": None, "experiment": "ssa_mte_mte", "mode": "mte"})
             continue
 
         candidate = Path(method_name)
         if candidate.is_file():
-            resolved.append({"name": candidate.stem, "checkpoint_path": str(candidate)})
+            result_name = infer_method_name(str(candidate), "qe" if "qe" in candidate.parts else "mte")
+            experiment = "ssa_mte_qe" if result_name.endswith("_qe") else "ssa_mte_mte"
+            mode = "qe" if experiment == "ssa_mte_qe" else "mte"
+            resolved.append({"name": result_name, "checkpoint_path": str(candidate), "experiment": experiment, "mode": mode})
             continue
 
         packaged_ckpt = PACKAGED_METHODS.get(method_name)
         if packaged_ckpt and packaged_ckpt.is_file():
-            resolved.append({"name": "ssa_comet_mtl", "checkpoint_path": str(packaged_ckpt)})
+            experiment = "ssa_mte_qe" if method_name.endswith("_qe") or method_name == "ssa_comet_qe" or method_name == "McGill-NLP/ssa-comet-qe" else "ssa_mte_mte"
+            mode = "qe" if experiment == "ssa_mte_qe" else "mte"
+            resolved.append({"name": infer_method_name(method_name, mode), "checkpoint_path": str(packaged_ckpt), "experiment": experiment, "mode": mode})
             continue
 
         ckpt = Path("/home/user/checkpoints") / method_name / "checkpoints" / "model.ckpt"
         if ckpt.is_file():
-            resolved.append({"name": method_name, "checkpoint_path": str(ckpt)})
+            experiment = "ssa_mte_qe" if method_name.endswith("_qe") else "ssa_mte_mte"
+            mode = "qe" if experiment == "ssa_mte_qe" else "mte"
+            resolved.append({"name": infer_method_name(method_name, mode), "checkpoint_path": str(ckpt), "experiment": experiment, "mode": mode})
             continue
 
         raise ValueError(
@@ -244,6 +265,7 @@ def evaluate_one_method(method_spec: dict, lps: list) -> dict:
             method_name,
             train_data,
             checkpoint_path=method_spec.get("checkpoint_path"),
+            mode=method_spec.get("mode", "mte"),
         )
 
         if "error" not in result:
@@ -279,6 +301,7 @@ def run_evaluation(method_specs: list[dict], output_path: str, lps: list = None)
     all_scores = {}
     for method_spec in method_specs:
         method_name = method_spec["name"]
+        experiment_name = method_spec.get("experiment", "ssa_mte_mte")
         print(f"\n=== Evaluating: {method_name} ===")
         result = evaluate_one_method(method_spec, lps)
         if result:
@@ -289,7 +312,7 @@ def run_evaluation(method_specs: list[dict], output_path: str, lps: list = None)
             }
             if method_name in method_types:
                 entry["type"] = method_types[method_name]
-            all_scores[method_name] = entry
+            all_scores.setdefault(experiment_name, {})[method_name] = entry
             print(f"  {method_name}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}, Std={result['spearman_std']:.3f}")
         else:
             print(f"  {method_name}: No successful evaluations")
@@ -299,13 +322,7 @@ def run_evaluation(method_specs: list[dict], output_path: str, lps: list = None)
         return
 
     # Write scores in the standard format
-    scores = {
-        "experiments": {
-            "ssa_mte_mte": {
-                "results": all_scores,
-            }
-        }
-    }
+    scores = {"experiments": {exp: {"results": results} for exp, results in all_scores.items()}}
 
     os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
     with open(output_path, "w") as f:

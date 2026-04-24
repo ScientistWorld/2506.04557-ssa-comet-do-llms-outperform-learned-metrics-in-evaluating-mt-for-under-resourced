@@ -24,7 +24,7 @@ Check off items as you complete them. Order doesn't matter — work however make
 ## Scripts
 - [x] `scripts/evaluate.sh`
 - [x] `scripts/reproduce.sh`
-- [ ] `scripts/download.sh` (idempotent, size comment at top)
+- [x] `scripts/download.sh` (idempotent, size comment at top)
 - [x] `scripts/baseline.sh` (if applicable)
 
 ## Environment
