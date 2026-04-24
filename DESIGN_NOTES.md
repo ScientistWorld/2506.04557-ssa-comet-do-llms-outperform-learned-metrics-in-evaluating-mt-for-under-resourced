@@ -43,3 +43,16 @@ Both evaluators use a module-level `_model_cache` to avoid re-loading the model 
 - por-vmw test split has only 1 MT system ("Gemini-1.5-pro"), giving the test slice for that LP ~232 examples. This is still statistically meaningful but consider it if Spearman on por-vmw is noisy.
 - `spearman_std` is a population std (ddof=0 by default in numpy). The coefficient is -0.3 — if std is 0.15, the penalty is -0.045, small relative to spearman_r improvements.
 - The evaluators write per-LP results into the return dicts but only the aggregate (avg spearman, avg pearson, std) goes into scores.json. Future iteration could expose per-LP breakdowns for more granular analysis.
+
+## First Runtime Outcome (2026-04-24)
+
+- The split executed successfully after removing the workspace venv dependency from `scripts/evaluate_train.sh` and `scripts/evaluate_test.sh`; both now use the container-installed Python stack directly.
+- Generated files:
+  - `scoring/scores_train.json`
+  - `scoring/scores_test.json`
+- Results on the packaged methods were non-saturated and non-identical across slices:
+  - Train: `bleu=0.291`, `chrf++=0.395`, `ssa_comet_mtl=0.535` Spearman
+  - Test: `bleu=0.393`, `chrf++=0.519`, `ssa_comet_mtl=0.637` Spearman
+- The core method still beats both lexical baselines on both slices, so the split preserves the paper's main ordering signal.
+- Caveat: the held-out test slice is easier than the visible train slice by about `+0.10` Spearman for all three scored methods. This is not a collapse, but it does indicate imperfect train/test calibration.
+- Coverage caveat: the train/test split currently covers only the main `ssa_mte_mte` experiment. The workspace still lacks runnable split evaluators for `ssa_mte_qe` and `ssa_mte_ablation_wmt`, because the corresponding packaged checkpoints/method variants are not present.

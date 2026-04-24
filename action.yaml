@@ -1,7 +1,6 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: submit
-gpus: 1
-test: false
-notes: "Re-run split evaluation after removing broken venv activation from evaluate_{train,test}.sh and using the container Python stack directly."
+action: done
+gpus: 0
+notes: "Held-out MT-system split; 3 train methods and 3 test methods scored. Main MTE signal is intact (ssa_comet_mtl beats BLEU/ChrF++ on both slices), but test is ~0.10 Spearman easier than train and QE/ablation experiments still have no train/test split coverage."
