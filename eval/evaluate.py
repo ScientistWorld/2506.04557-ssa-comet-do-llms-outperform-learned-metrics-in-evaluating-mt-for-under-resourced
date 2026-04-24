@@ -201,9 +201,9 @@ def main():
     args = parser.parse_args()
 
     # Configure environment
-    os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
-    os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
-    os.environ.setdefault("COMET_CACHE_DIR", "/home/user/shared/hf_cache")
+    os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
+    os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
+    os.environ.setdefault("COMET_CACHE_DIR", "/home/user/data/downloads/hf_cache")
 
     # Detect GPU
     try:

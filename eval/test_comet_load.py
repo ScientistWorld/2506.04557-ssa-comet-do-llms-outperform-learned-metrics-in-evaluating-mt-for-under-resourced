@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Quick test: how long does load_from_checkpoint take?"""
 import sys, os, time
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 print("Testing comet load_from_checkpoint timing...")
 t0 = time.time()
@@ -10,7 +10,7 @@ try:
     from comet import load_from_checkpoint
     print(f"  comet imported in {time.time()-t0:.2f}s")
 
-    ckpt_path = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+    ckpt_path = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
     print(f"  Loading model from {ckpt_path}...")
     t1 = time.time()
     model = load_from_checkpoint(ckpt_path)

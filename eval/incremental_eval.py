@@ -89,7 +89,7 @@ def build_final_scores(all_results):
 def main():
     # Load model
     print("Loading SSA-COMET model...")
-    model = load_from_checkpoint('/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt')
+    model = load_from_checkpoint('/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt')
     print("Model loaded.")
 
     # Load intermediate results

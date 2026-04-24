@@ -2,13 +2,13 @@
 """Quick debug: inspect checkpoint hparams and layer weights."""
 import sys, os, time
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 import torch
 import json
 
-ckpt_path = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+ckpt_path = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
 print(f"Loading checkpoint from {ckpt_path}...")
 t0 = time.time()
 sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)

@@ -2,8 +2,8 @@
 """Full COMET evaluation - runs all 11 LPs and saves complete results."""
 import os, json, sys, time
 
-os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
-os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
+os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
 
 import numpy as np
 import torch
@@ -18,8 +18,8 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
 device = "cuda" if torch.cuda.is_available() else "cpu"
 print(f"Loading model on {device}...")
 
-ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
-enc = '/home/user/checkpoints/afro_xlmr'
+ckpt = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
+enc = '/home/user/data/downloads/afro_xlmr'
 model = DirectComet(enc, ckpt, device=device)
 
 print("Evaluating...")

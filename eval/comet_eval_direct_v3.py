@@ -11,9 +11,9 @@ from typing import List, Dict, Optional, Tuple
 import torch.nn as nn
 
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
-os.environ['COMET_CACHE_DIR'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
+os.environ['COMET_CACHE_DIR'] = '/home/user/data/downloads/hf_cache'
 
 from eval.data_loader import load_ssa_mte_test
 from eval.baseline_metrics import compute_bleu, compute_chrf
@@ -22,8 +22,8 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
        "eng-twi", "eng-yor", "fra-ewe", "fra-wol", "por-vmw", "por-nya"]
 
 FINAL_FILE = "/home/user/scoring/scores.json"
-CKPT_PATH = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
-ENCODER_PATH = "/home/user/checkpoints/afro_xlmr"
+CKPT_PATH = "/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"
+ENCODER_PATH = "/home/user/data/downloads/afro_xlmr"
 
 
 def build_final_scores(all_results):

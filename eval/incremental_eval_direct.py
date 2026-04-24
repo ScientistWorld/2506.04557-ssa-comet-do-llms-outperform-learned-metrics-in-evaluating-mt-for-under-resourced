@@ -9,8 +9,8 @@ import sys, json, os, numpy as np
 from scipy.stats import spearmanr, pearsonr
 
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 from eval.direct_comet import DirectComet
 from eval.data_loader import load_ssa_mte_test
@@ -22,8 +22,8 @@ LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
 INTERMEDIATE_FILE = "/home/user/scoring/intermediate/comet_checkpoint_direct.json"
 FINAL_FILE = "/home/user/scoring/scores.json"
 
-CKPT = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
-ENCODER = "/home/user/checkpoints/afro_xlmr"
+CKPT = "/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"
+ENCODER = "/home/user/data/downloads/afro_xlmr"
 
 def load_intermediate():
     if os.path.exists(INTERMEDIATE_FILE):

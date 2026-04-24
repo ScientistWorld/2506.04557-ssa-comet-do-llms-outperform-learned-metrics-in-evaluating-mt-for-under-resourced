@@ -2,8 +2,8 @@
 """Fast COMET inference using comet's UnifiedMetric with local encoder bypass."""
 import sys, os, time, json, re
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 import numpy as np
 import torch
@@ -15,8 +15,8 @@ from safetensors.torch import safe_open
 # Load data loader
 from eval.data_loader import load_ssa_mte_test
 
-MODEL_CKPT = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
-ENCODER_PATH = '/home/user/checkpoints/afro_xlmr'
+MODEL_CKPT = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
+ENCODER_PATH = '/home/user/data/downloads/afro_xlmr'
 DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
 print(f"Device: {DEVICE}")
 

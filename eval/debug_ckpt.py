@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Deep debug: inspect checkpoint keys and understand the multi-input format."""
 import os, sys
-os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
-os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
+os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
 
 import torch
 
-ckpt_path = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+ckpt_path = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
 sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)
 
 if isinstance(sd, dict):

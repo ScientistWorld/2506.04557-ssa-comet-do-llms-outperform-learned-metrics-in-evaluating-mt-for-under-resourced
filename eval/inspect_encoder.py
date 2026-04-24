@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Inspect the encoder checkpoint architecture to determine correct model class and dimensions."""
 import os, sys
-os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
-os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
+os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
 
 # Use safetensors to read header without loading full model
 from safetensors.torch import safe_open
 
-ckpt_path = "/home/user/checkpoints/afro_xlmr/model.safetensors"
+ckpt_path = "/home/user/data/downloads/afro_xlmr/model.safetensors"
 print(f"Inspecting: {ckpt_path}")
 
 keys_found = []

@@ -4,15 +4,15 @@ Diagnostic: Check checkpoint structure and model behavior.
 """
 import sys, os, json
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 import numpy as np
 import torch
 from scipy.stats import spearmanr
 
 # First: dump checkpoint structure
-ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+ckpt = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
 print("=== CHECKPOINT STRUCTURE ===")
 sd = torch.load(ckpt, map_location='cpu', weights_only=False)
 if isinstance(sd, dict):
@@ -59,7 +59,7 @@ from eval.data_loader import load_ssa_mte_test
 from eval.direct_comet import DirectComet
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-enc = '/home/user/checkpoints/afro_xlmr'
+enc = '/home/user/data/downloads/afro_xlmr'
 model = DirectComet(enc, ckpt, device=device)
 
 # Check model layer weights

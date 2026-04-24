@@ -31,10 +31,18 @@ def load_ssa_mte_test(
     if data_dir is None:
         data_dir = "/home/user"
 
-    lp_dir = os.path.join(data_dir, "data", "SSA-MTE", lp)
-    test_file = os.path.join(lp_dir, "test.jsonl")
+    local_candidates = [
+        os.path.join(data_dir, "data", "downloads", "SSA-MTE", lp, "test.jsonl"),
+        os.path.join(data_dir, "data", "SSA-MTE", lp, "test.jsonl"),
+    ]
 
-    if os.path.exists(test_file):
+    test_file = None
+    for candidate in local_candidates:
+        if os.path.exists(candidate):
+            test_file = candidate
+            break
+
+    if test_file is not None:
         with open(test_file) as f:
             lines = f.readlines()
         test_data = []

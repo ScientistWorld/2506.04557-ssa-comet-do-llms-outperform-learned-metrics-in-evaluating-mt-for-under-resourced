@@ -2,8 +2,8 @@
 """Ultra-lightweight checkpoint peek: loads keys WITHOUT full tensor deserialization."""
 import sys, os
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 import time
 print("=== Fast Checkpoint Peek ===")
@@ -14,7 +14,7 @@ try:
     print("Attempting torch.load with weights_only=True...")
     sd = None
     import torch
-    sd = torch.load('/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt',
+    sd = torch.load('/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt',
                    map_location="cpu", weights_only=True)
     elapsed = time.time() - t0
     print(f"LOADED in {elapsed:.1f}s!")

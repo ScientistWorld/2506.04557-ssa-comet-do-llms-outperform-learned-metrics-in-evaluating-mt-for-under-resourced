@@ -2,14 +2,14 @@
 """Quick test: check tokenizer behavior and comet loading timing."""
 import sys, os, time
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 from transformers import AutoTokenizer
 import torch
 
 tokenizer = AutoTokenizer.from_pretrained(
-    '/home/user/checkpoints/afro_xlmr',
+    '/home/user/data/downloads/afro_xlmr',
     local_files_only=True,
     trust_remote_code=True
 )
@@ -53,7 +53,7 @@ t0 = time.time()
 try:
     from comet import load_from_checkpoint
     print(f"  comet imported in {time.time()-t0:.2f}s")
-    ckpt = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+    ckpt = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
     t1 = time.time()
     model = load_from_checkpoint(ckpt)
     print(f"  Model loaded in {time.time()-t1:.2f}s")

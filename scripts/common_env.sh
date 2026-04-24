@@ -4,10 +4,12 @@
 set -euo pipefail
 
 export PYTHONPATH="/home/user:${PYTHONPATH:-}"
-export HF_HOME="/home/user/shared/hf_cache"
-export TRANSFORMERS_CACHE="/home/user/shared/hf_cache"
-export COMET_CACHE_DIR="/home/user/shared/hf_cache"
+export HF_HOME="/home/user/data/downloads/hf_cache"
+export TRANSFORMERS_CACHE="/home/user/data/downloads/hf_cache"
+export COMET_CACHE_DIR="/home/user/data/downloads/hf_cache"
 export HF_HUB_OFFLINE=1
+
+mkdir -p "${HF_HOME}"
 
 # Prefer wheel-bundled CUDA/NCCL libraries over host libraries injected by
 # `apptainer --nv`. This avoids symbol mismatches such as

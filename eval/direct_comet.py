@@ -15,8 +15,8 @@ import sys
 import time
 from typing import Dict, List, Optional, Tuple
 
-os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
-os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
+os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
 
 import numpy as np
 import torch
@@ -608,8 +608,8 @@ if __name__ == "__main__":
          "ref": "He recently lost to Raoniki in the game Sisi Brisbeni."},
     ]
 
-    ckpt = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
-    enc = "/home/user/checkpoints/afro_xlmr"
+    ckpt = "/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"
+    enc = "/home/user/data/downloads/afro_xlmr"
 
     print("=== Direct COMET Test ===")
     scores = run_comet_on_data(ckpt, enc, test_data, batch_size=2)

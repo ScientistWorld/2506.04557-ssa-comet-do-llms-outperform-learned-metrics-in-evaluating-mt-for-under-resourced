@@ -2,13 +2,13 @@
 """Test tokenizer behavior for sequence concatenation."""
 import sys, os
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 from transformers import AutoTokenizer
 
 tokenizer = AutoTokenizer.from_pretrained(
-    '/home/user/checkpoints/afro_xlmr',
+    '/home/user/data/downloads/afro_xlmr',
     local_files_only=True,
     trust_remote_code=True
 )

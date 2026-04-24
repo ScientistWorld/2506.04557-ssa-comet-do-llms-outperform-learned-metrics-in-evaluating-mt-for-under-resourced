@@ -9,12 +9,13 @@ are held out as test (unseen by future agents) while ~40% are in train.
 This evaluator scores on the test systems — those a future agent never
 sees during method development. Scores written to scoring/scores_test.json.
 
-Supports multi-method evaluation: evaluates all methods found in checkpoints/
-or specified via --method (can be passed multiple times). This ensures that
-when an agent adds a new method variant, both train and test evaluate it.
+Supports multi-method evaluation: evaluates the packaged public checkpoint in
+data/downloads/ plus any methods found in checkpoints/, or methods specified
+via --method (can be passed multiple times). This ensures that when an agent
+adds a new method variant, both train and test evaluate it.
 
 Usage:
-    python eval/test/evaluate.py                              # auto-detect all methods
+    python eval/test/evaluate.py                              # auto-detect packaged + local methods
     python eval/test/evaluate.py --method ssa_comet_mtl      # specific method
     python eval/test/evaluate.py --method m1 --method m2      # multiple methods
 """
@@ -57,6 +58,10 @@ TEST_SYSTEMS = {
 }
 
 REFERENCE_PATH = Path("/home/user/scoring/reference.json")
+PACKAGED_METHODS = {
+    "ssa_comet_mtl": Path("/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"),
+    "McGill-NLP/ssa-comet-mtl": Path("/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"),
+}
 
 
 def load_method_types() -> dict[str, str]:
@@ -116,7 +121,7 @@ def evaluate_method_on_lp(
 
     Args:
         lp: Language pair name.
-        method_name: Method/model name as it appears in checkpoints/.
+        method_name: Method/model name as it appears in the packaged downloads or checkpoints/.
         test_data: Filtered list of test examples (test systems only).
         checkpoint_path: Optional local checkpoint path for COMET-based methods.
 
@@ -165,11 +170,18 @@ def enumerate_methods() -> list[dict]:
     Baseline methods are always included. Learned methods are discovered from
     checkpoint directories that contain a COMET checkpoint file.
     """
-    checkpoints_dir = Path("/home/user/checkpoints")
     methods = [
         {"name": "bleu", "checkpoint_path": None},
         {"name": "chrf++", "checkpoint_path": None},
     ]
+    seen = set()
+
+    packaged_ckpt = PACKAGED_METHODS["ssa_comet_mtl"]
+    if packaged_ckpt.is_file():
+        methods.append({"name": "ssa_comet_mtl", "checkpoint_path": str(packaged_ckpt)})
+        seen.add(str(packaged_ckpt.resolve()))
+
+    checkpoints_dir = Path("/home/user/checkpoints")
     if not checkpoints_dir.exists():
         return methods
 
@@ -178,7 +190,7 @@ def enumerate_methods() -> list[dict]:
         if not d.is_dir():
             continue
         ckpt = d / "checkpoints" / "model.ckpt"
-        if ckpt.is_file():
+        if ckpt.is_file() and str(ckpt.resolve()) not in seen:
             discovered.append({"name": d.name, "checkpoint_path": str(ckpt)})
 
     methods.extend(discovered)
@@ -198,12 +210,20 @@ def resolve_requested_methods(requested_methods: list[str]) -> list[dict]:
             resolved.append({"name": candidate.stem, "checkpoint_path": str(candidate)})
             continue
 
+        packaged_ckpt = PACKAGED_METHODS.get(method_name)
+        if packaged_ckpt and packaged_ckpt.is_file():
+            resolved.append({"name": "ssa_comet_mtl", "checkpoint_path": str(packaged_ckpt)})
+            continue
+
         ckpt = Path("/home/user/checkpoints") / method_name / "checkpoints" / "model.ckpt"
         if ckpt.is_file():
             resolved.append({"name": method_name, "checkpoint_path": str(ckpt)})
             continue
 
-        raise ValueError(f"Unsupported method '{method_name}': expected bleu, chrf++, or a checkpoint directory under /home/user/checkpoints")
+        raise ValueError(
+            f"Unsupported method '{method_name}': expected bleu, chrf++, "
+            "the packaged ssa_comet_mtl checkpoint, or a checkpoint directory under /home/user/checkpoints"
+        )
 
     return resolved
 
@@ -303,8 +323,8 @@ def main():
                         help="Output path for scores_test.json")
     args = parser.parse_args()
 
-    os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
-    os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
+    os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
+    os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
 
     # Resolve methods: explicit args first, then auto-detect from checkpoints
     if args.method:

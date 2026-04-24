@@ -4,16 +4,16 @@ Direct COMET inference using the comet library's UnifiedMetric.
 Bypasses the slow Lightning Trainer by calling forward() directly.
 """
 import os, sys, time, importlib.util, importlib
-os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
-os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
-os.environ.setdefault("COMET_CACHE_DIR", "/home/user/shared/hf_cache")
+os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
+os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
+os.environ.setdefault("COMET_CACHE_DIR", "/home/user/data/downloads/hf_cache")
 
 import numpy as np
 import torch
 from typing import List, Dict
 
-LOCAL_AFRO_XLMR_DIR = "/home/user/checkpoints/afro_xlmr"
-LOCAL_SSA_COMET_CKPT = "/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt"
+LOCAL_AFRO_XLMR_DIR = "/home/user/data/downloads/afro_xlmr"
+LOCAL_SSA_COMET_CKPT = "/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt"
 
 
 def _resolve_comet_dir() -> str:

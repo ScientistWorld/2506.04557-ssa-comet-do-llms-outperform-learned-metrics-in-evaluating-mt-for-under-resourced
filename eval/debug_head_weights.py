@@ -2,13 +2,13 @@
 """Debug: figure out exactly how checkpoint keys map to nn.Sequential keys."""
 import sys, os
 sys.path.insert(0, '/home/user')
-os.environ['HF_HOME'] = '/home/user/shared/hf_cache'
-os.environ['TRANSFORMERS_CACHE'] = '/home/user/shared/hf_cache'
+os.environ['HF_HOME'] = '/home/user/data/downloads/hf_cache'
+os.environ['TRANSFORMERS_CACHE'] = '/home/user/data/downloads/hf_cache'
 
 import torch
 import torch.nn as nn
 
-ckpt_path = '/home/user/checkpoints/ssa_comet_mtl/checkpoints/model.ckpt'
+ckpt_path = '/home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt'
 sd = torch.load(ckpt_path, map_location="cpu", weights_only=False)
 state_dict = sd.get("state_dict", sd)
 
