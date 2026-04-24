@@ -1,0 +1,23 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {
+      "results": {
+        "bleu": {
+          "spearman_r": 0.392635965326148,
+          "pearson_r": 0.3554271038869537,
+          "spearman_std": 0.17952284679902558
+        },
+        "chrf++": {
+          "spearman_r": 0.5186705955606842,
+          "pearson_r": 0.5300566953218006,
+          "spearman_std": 0.1724637908845606
+        },
+        "ssa_comet_mtl": {
+          "spearman_r": 0.6370356041478288,
+          "pearson_r": 0.6910901335161758,
+          "spearman_std": 0.20650839317305353
+        }
+      }
+    }
+  }
+}
