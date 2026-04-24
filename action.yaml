@@ -4,4 +4,4 @@
 action: submit
 gpus: 1
 test: false
-notes: "Run evaluate_{train,test}.sh on the split harness after fixing method discovery and adding BLEU/ChrF++ baselines to both slices."
+notes: "Re-run split evaluation after removing broken venv activation from evaluate_{train,test}.sh and using the container Python stack directly."

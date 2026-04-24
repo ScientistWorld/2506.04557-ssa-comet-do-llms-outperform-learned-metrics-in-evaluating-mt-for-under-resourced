@@ -20,7 +20,6 @@ set -euo pipefail
 
 cd /home/user
 source /home/user/scripts/common_env.sh
-source /home/user/venv/bin/activate
 
 export PYTHONPATH="/home/user:${PYTHONPATH:-}"
 
@@ -29,6 +28,13 @@ OUTPUT="${SSA_COMET_SCORES_OUTPUT:-scoring/scores_test.json}"
 echo "=== Test-slice evaluation (held-out MT systems) ==="
 echo "Output: $OUTPUT"
 echo "Methods: ${*:-auto-detect from checkpoints/}"
+
+python3 - <<'PY'
+import numpy
+import scipy
+import sacrebleu
+print("Python deps OK:", "numpy", numpy.__version__, "| scipy", scipy.__version__, "| sacrebleu", sacrebleu.__version__)
+PY
 
 python3 /home/user/eval/test/evaluate.py \
     --output "$OUTPUT" \
