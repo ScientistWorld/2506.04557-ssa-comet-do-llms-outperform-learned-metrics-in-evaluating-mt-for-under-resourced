@@ -1,3 +1,3 @@
 action: done
 milestone: core_claim
-notes: "Final verification passed; docs are method-safe, download paths are portable, and the workspace is ready as a core-claim research gym."
+notes: "Final verification passed at core_claim; removed the last shared-path portability bug and confirmed the packaged gym is ready to use."

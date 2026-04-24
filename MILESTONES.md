@@ -70,5 +70,10 @@
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.
 - Repaired the runnable path to use the released SSA-COMET checkpoint through COMET inference and corrected three-view averaging for MTL.
 
+### [2026-04-24 14:06] - core_claim
+- Final verification confirmed the shipped workspace still supports the claimed core SSA-MTE MTE reproduction and that `validate.py --compare` passes.
+- Removed the last committed fresh-clone portability bug by deleting stale `/home/user/shared/...` fallbacks from the packaged method and evaluation checkpoint resolvers.
+- Closed the workspace out as a reusable gym at `core_claim`, with the remaining limitation that QE and ablation are documented reference targets rather than reproduced scored runs.
+
 ## Stop Justification
 - Completed at milestone `core_claim`.

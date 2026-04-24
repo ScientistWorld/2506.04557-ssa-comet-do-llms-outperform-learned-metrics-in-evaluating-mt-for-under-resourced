@@ -45,8 +45,6 @@ def candidate_mtl_checkpoints() -> list[Path]:
     return [
         WORKSPACE / "data" / "downloads" / "ssa_comet_mtl" / "checkpoints" / "model.ckpt",
         WORKSPACE / "checkpoints" / "ssa_comet_mtl" / "checkpoints" / "model.ckpt",
-        WORKSPACE / "shared" / "hf_cache" / "models--McGill-NLP--ssa-comet-mtl-final"
-        / "snapshots" / "9608f9d08d85ed4de1a4be5093edae6428440a1e" / "checkpoints" / "model.ckpt",
     ]
 
 
