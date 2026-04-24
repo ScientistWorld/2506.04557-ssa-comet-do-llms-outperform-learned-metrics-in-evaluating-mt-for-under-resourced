@@ -1,8 +1,2 @@
-# IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
-# Do NOT sleep, poll, or wait for jobs. The system reads this file
-# only after your turn ends. Sleeping blocks the entire pipeline.
-action: submit
-gpus: 1
-test: false
-milestone: core_claim
-notes: "Re-run split evaluation after adding method type metadata to scores_{train,test}.json. Core claim is supported by the packaged SSA-COMET checkpoint beating BLEU/ChrF++ on both train and test slices."
+action: done
+notes: "Moved public downloads to data/downloads, added real fetch commands, and replaced stale shared/checkpoint paths in the packaged runtime."
