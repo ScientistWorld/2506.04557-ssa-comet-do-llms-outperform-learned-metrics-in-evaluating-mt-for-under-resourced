@@ -156,6 +156,7 @@ def run_evaluation(model_name: str, output_path: str, lps: list = None):
 
     avg_spearman = float(np.mean(spear_list))
     avg_pearson = float(np.mean(pear_list))
+    spearman_std = float(np.std(spear_list)) if len(spear_list) > 1 else 0.0
 
     # Write scores in the standard format
     scores = {
@@ -165,6 +166,7 @@ def run_evaluation(model_name: str, output_path: str, lps: list = None):
                     model_name: {
                         "spearman_r": avg_spearman,
                         "pearson_r": avg_pearson,
+                        "spearman_std": spearman_std,
                     }
                 }
             }
@@ -177,6 +179,7 @@ def run_evaluation(model_name: str, output_path: str, lps: list = None):
     print(f"\nTest scores written to {output_path}")
     print(f"  Average Spearman: {avg_spearman:.3f}")
     print(f"  Average Pearson:  {avg_pearson:.3f}")
+    print(f"  Spearman Std:     {spearman_std:.3f}")
 
 
 def main():
