@@ -3,6 +3,8 @@
 ## What Works
 
 - Paper analysis is complete and the workspace already contains the SSA-MTE test split plus the released SSA-COMET-MTL checkpoint and encoder files.
+- The packaged method now lives explicitly under `method/`, with checkpoint-backed SSA-COMET inference in `method/comet_inference.py` and the method runner in `method/predict.py` rather than only a thin shell wrapper through `eval/`.
+- The SSA-MTE loader now lives under tracked `data/ssa_mte.py`, so both method and evaluation code use the same portable data path without hiding problem-specific loading logic inside `eval/`.
 - The artifact resolver is now robust to both packaged `data/downloads/` paths and the existing local `checkpoints/` layout, so the same code works in the current workspace and on a fresh clone after `scripts/download.sh`.
 - Baseline evaluation is implemented in `eval/baseline_evaluate.py` and computes BLEU / ChrF++ on the 11 SSA-MTE language pairs.
 - The repaired method path now routes through `eval/comet_inference.py`, which loads the released COMET Lightning checkpoint and preserves the trained encoder weights instead of the earlier partial reimplementation.
@@ -27,10 +29,11 @@
 
 ## What Remains
 
-1. Run the newly wired QE evaluation and confirm that `ssa_comet_mtl_qe` reproduces the paper's reference-free result closely enough to claim `core_claim_plus`.
-2. Optionally fetch and score the separate public `McGill-NLP/ssa-comet-qe` checkpoint if bandwidth permits; the current job focuses on the released MTL checkpoint because the login-node transfer rate to the QE checkpoint was too slow to rely on this turn.
-3. Reproduce secondary ablations such as the WMT-data comparison in `ssa_mte_ablation_wmt`.
-4. Retrain from scratch if full training reproduction is needed beyond checkpoint-backed evaluation.
+1. If a stricter protocol target than released-checkpoint reproduction is required, implement or run the full SSA-COMET training pipeline under `method/` using the paper's COMET-based training procedure rather than only the released checkpoints.
+2. Run the newly wired QE evaluation and confirm that `ssa_comet_mtl_qe` reproduces the paper's reference-free result closely enough to claim `core_claim_plus`.
+3. Optionally fetch and score the separate public `McGill-NLP/ssa-comet-qe` checkpoint if bandwidth permits; the current job focuses on the released MTL checkpoint because the login-node transfer rate to the QE checkpoint was too slow to rely on this turn.
+4. Reproduce secondary ablations such as the WMT-data comparison in `ssa_mte_ablation_wmt`.
+5. Retrain from scratch if full training reproduction is needed beyond checkpoint-backed evaluation.
 
 ## Issues Encountered
 

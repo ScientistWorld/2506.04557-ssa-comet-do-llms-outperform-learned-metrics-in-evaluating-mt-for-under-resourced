@@ -1,19 +1,23 @@
 ## SSA-COMET Method Status
 
-This workspace currently validates the paper's released SSA-COMET-MTL model by
-running the released COMET checkpoint on the SSA-MTE test set.
+This workspace packages the released SSA-COMET checkpoints as an explicit
+`method/` implementation instead of routing the paper's method through `eval/`.
 
 Relevant code paths:
-- `eval/comet_inference.py`: loads the released `McGill-NLP/ssa-comet-mtl`
-  Lightning checkpoint and runs the 3-view MTL inference path.
-- `eval/evaluate.py`: evaluates the checkpoint on SSA-MTE and writes
-  `scoring/intermediate/comet_scores.json`.
-- `scripts/method.sh`: entrypoint for the proposed method.
+- `method/comet_inference.py`: loads the released COMET Lightning checkpoints
+  and executes the paper's unified COMET forward path, including the 3-view MTL
+  averaging used for SSA-COMET-MTL.
+- `method/predict.py`: runs checkpoint-backed SSA-COMET inference on SSA-MTE
+  and writes benchmark score files for either MTE or QE.
+- `scripts/method.sh`: method entrypoint used by `scripts/reproduce.sh`.
 
 Current scope:
-- Checkpoint-backed inference on the paper's MTE benchmark is implemented.
-- Full retraining from the paper's train/dev/WMT pipeline is not yet reproduced
-  in this workspace.
+- Released-checkpoint inference for `McGill-NLP/ssa-comet-mtl` and
+  `McGill-NLP/ssa-comet-qe` is implemented under `method/`.
+- The tracked SSA-MTE loader now lives under `data/ssa_mte.py` so both method
+  and evaluation code use the same portable dataset access path.
+- Full retraining from the paper's train/dev/WMT pipeline is still not
+  reproduced in this workspace.
 
-This means the current method deliverable is a released-model reproduction of
-the paper's core MTE evaluation, not a full training reproduction.
+This remains a released-model reproduction of the paper's method at inference
+time, not a full from-scratch training reproduction.

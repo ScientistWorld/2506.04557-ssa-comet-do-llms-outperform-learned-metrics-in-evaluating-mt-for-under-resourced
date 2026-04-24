@@ -5,7 +5,7 @@ cd /home/user
 
 source /home/user/scripts/common_env.sh
 
-echo "=== SSA-COMET Split Evaluation Job ==="
+echo "=== SSA-COMET Reproduction Verification Job ==="
 python3 --version
 python3 - <<'PY'
 import os
@@ -19,14 +19,4 @@ python3 -c "import torch; print('torch:', torch.__version__, '| cuda:', torch.cu
 python3 -c "import transformers; print('transformers:', transformers.__version__)"
 python3 -c "import comet; print('comet:', comet.__version__)"
 
-bash /home/user/scripts/evaluate_train.sh \
-  --method bleu \
-  --method chrf++ \
-  --method ssa_comet_mtl \
-  --method ssa_comet_mtl_qe
-
-bash /home/user/scripts/evaluate_test.sh \
-  --method bleu \
-  --method chrf++ \
-  --method ssa_comet_mtl \
-  --method ssa_comet_mtl_qe
+bash /home/user/scripts/reproduce.sh

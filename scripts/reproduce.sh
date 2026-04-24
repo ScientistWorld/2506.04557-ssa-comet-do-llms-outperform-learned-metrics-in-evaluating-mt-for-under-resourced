@@ -34,7 +34,7 @@ bash scripts/method.sh McGill-NLP/ssa-comet-mtl
 echo ""
 echo "[3/4] Running SSA-COMET QE evaluation..."
 SSA_COMET_SCORES_OUTPUT="scoring/intermediate/comet_qe_scores.json" \
-    bash scripts/evaluate.sh McGill-NLP/ssa-comet-qe --experiment qe
+    bash scripts/method.sh McGill-NLP/ssa-comet-qe --experiment qe
 
 # Step 4: Merge intermediate results into final scores.json
 echo ""

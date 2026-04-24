@@ -60,6 +60,11 @@
 - Removed method leakage from the scientist-facing scoring docs and fixed a broken fresh-clone download dependency on a nonexistent `spiece.model` file.
 - Cleaned packaged workspace debris so the root and evaluation tree are closer to a reusable research gym instead of an intermediate debugging workspace.
 
+### [2026-04-24 14:05] - core_claim
+- Moved the packaged SSA-COMET method implementation into `method/` with explicit checkpoint-backed inference and method runner code, instead of leaving the paper's method as only a shell wrapper through `eval/`.
+- Moved the shared SSA-MTE loader into tracked `data/ssa_mte.py` so both method and eval use the same portable data path.
+- Milestone stays at `core_claim`: this improves packaging fidelity, but it does not add a new experimental result beyond the already validated released-checkpoint reproduction.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.
