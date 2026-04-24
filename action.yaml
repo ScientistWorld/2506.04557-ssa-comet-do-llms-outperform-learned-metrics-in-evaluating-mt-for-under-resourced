@@ -1,6 +1,7 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: done
-gpus: 0
-notes: "Improvements: multi-method iteration, _model_cache, metric descriptions complete. Split: held-out MT systems per LP (~40/60). spearman_std added. DESIGN_NOTES.md written."
+action: submit
+gpus: 1
+test: false
+notes: "Run evaluate_{train,test}.sh on the split harness after fixing method discovery and adding BLEU/ChrF++ baselines to both slices."

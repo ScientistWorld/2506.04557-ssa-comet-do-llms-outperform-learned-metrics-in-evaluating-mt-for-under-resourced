@@ -23,7 +23,6 @@ import argparse
 import json
 import os
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +30,7 @@ from scipy.stats import spearmanr, pearsonr
 
 # Add parent directory to path for data_loader import
 sys.path.insert(0, str(Path(__file__).parent.parent))
+from eval.baseline_metrics import compute_bleu, compute_chrf
 from eval.data_loader import load_ssa_mte_test
 
 # All language pairs from the paper's main evaluation
@@ -69,37 +69,38 @@ def load_lp_data(lp: str, systems: list) -> list:
 _model_cache = {}
 
 
-def get_model_runner(model_name: str):
+def get_model_runner(model_key: str, checkpoint_path: str):
     """Get or create a cached COMET inference runner for a given model name.
 
     This uses the same resolution logic as eval/evaluate.py, so future
     agents can add new model checkpoints and they will be auto-discovered.
     The runner is cached so multiple LP evaluations reuse the same model.
     """
-    if model_name in _model_cache:
-        return _model_cache[model_name]
+    if model_key in _model_cache:
+        return _model_cache[model_key]
 
     import torch
-    from eval.comet_inference import CometDirectInference, resolve_comet_checkpoint
-    ckpt = resolve_comet_checkpoint(model_name)
+    from eval.comet_inference import CometDirectInference
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    print(f"  Loading model '{model_name}' from {ckpt} on {device}...")
-    runner = CometDirectInference(ckpt, device=device)
-    _model_cache[model_name] = runner
+    print(f"  Loading model '{model_key}' from {checkpoint_path} on {device}...")
+    runner = CometDirectInference(checkpoint_path, device=device)
+    _model_cache[model_key] = runner
     return runner
 
 
 def evaluate_method_on_lp(
     lp: str,
-    model_name: str,
+    method_name: str,
     test_data: list,
+    checkpoint_path: str | None = None,
 ) -> dict:
     """Evaluate a method on a single language pair (test systems only).
 
     Args:
         lp: Language pair name.
-        model_name: Method/model name as it appears in checkpoints/.
+        method_name: Method/model name as it appears in checkpoints/.
         test_data: Filtered list of test examples (test systems only).
+        checkpoint_path: Optional local checkpoint path for COMET-based methods.
 
     Returns:
         Dict with spearman_r, pearson_r, n_samples.
@@ -107,21 +108,30 @@ def evaluate_method_on_lp(
     if not test_data:
         return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": 0, "error": "No data"}
 
-    comet_data = [{"src": d["src"], "mt": d["mt"], "ref": d["ref"]} for d in test_data]
     human_scores = np.array([d["z_score"] for d in test_data])
 
-    try:
-        runner = get_model_runner(model_name)
-        scores_raw, _ = runner.predict_batch(comet_data, batch_size=16)
-        comet_scores = np.array(scores_raw)
-    except Exception as e:
-        return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": str(e)}
+    if method_name == "bleu":
+        metric_scores = np.array([compute_bleu(d["mt"], d["ref"]) for d in test_data])
+    elif method_name == "chrf++":
+        metric_scores = np.array([compute_chrf(d["mt"], d["ref"]) for d in test_data])
+    else:
+        comet_data = [{"src": d["src"], "mt": d["mt"], "ref": d["ref"]} for d in test_data]
+        try:
+            runner = get_model_runner(method_name, checkpoint_path)
+            scores_raw, _ = runner.predict_batch(comet_data, batch_size=16)
+            metric_scores = np.array(scores_raw)
+        except Exception as e:
+            return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": str(e)}
 
-    if len(comet_scores) != len(human_scores):
+    if len(metric_scores) != len(human_scores):
         return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": "Length mismatch"}
 
-    spearman_r, _ = spearmanr(comet_scores, human_scores)
-    pearson_r, _ = pearsonr(comet_scores, human_scores)
+    if np.std(metric_scores) <= 1e-8:
+        spearman_r = 0.0
+        pearson_r = 0.0
+    else:
+        spearman_r, _ = spearmanr(metric_scores, human_scores)
+        pearson_r, _ = pearsonr(metric_scores, human_scores)
 
     return {
         "lp": lp,
@@ -131,20 +141,58 @@ def evaluate_method_on_lp(
     }
 
 
-def enumerate_methods() -> list:
-    """Discover available methods by scanning checkpoints/ directory.
+def enumerate_methods() -> list[dict]:
+    """Discover available methods.
 
-    Returns list of method names (directory basenames).
+    Baseline methods are always included. Learned methods are discovered from
+    checkpoint directories that contain a COMET checkpoint file.
     """
     checkpoints_dir = Path("/home/user/checkpoints")
+    methods = [
+        {"name": "bleu", "checkpoint_path": None},
+        {"name": "chrf++", "checkpoint_path": None},
+    ]
     if not checkpoints_dir.exists():
-        return []
-    methods = [d.name for d in checkpoints_dir.iterdir() if d.is_dir()]
-    return sorted(methods)
+        return methods
+
+    discovered = []
+    for d in sorted(checkpoints_dir.iterdir()):
+        if not d.is_dir():
+            continue
+        ckpt = d / "checkpoints" / "model.ckpt"
+        if ckpt.is_file():
+            discovered.append({"name": d.name, "checkpoint_path": str(ckpt)})
+
+    methods.extend(discovered)
+    return methods
 
 
-def evaluate_one_method(model_name: str, lps: list) -> dict:
+def resolve_requested_methods(requested_methods: list[str]) -> list[dict]:
+    """Resolve --method arguments into baseline names or checkpoint-backed methods."""
+    resolved = []
+    for method_name in requested_methods:
+        if method_name in {"bleu", "chrf++"}:
+            resolved.append({"name": method_name, "checkpoint_path": None})
+            continue
+
+        candidate = Path(method_name)
+        if candidate.is_file():
+            resolved.append({"name": candidate.stem, "checkpoint_path": str(candidate)})
+            continue
+
+        ckpt = Path("/home/user/checkpoints") / method_name / "checkpoints" / "model.ckpt"
+        if ckpt.is_file():
+            resolved.append({"name": method_name, "checkpoint_path": str(ckpt)})
+            continue
+
+        raise ValueError(f"Unsupported method '{method_name}': expected bleu, chrf++, or a checkpoint directory under /home/user/checkpoints")
+
+    return resolved
+
+
+def evaluate_one_method(method_spec: dict, lps: list) -> dict:
     """Evaluate a single method across all LPs. Returns per-LP results."""
+    method_name = method_spec["name"]
     all_results = {}
     spear_list = []
     pear_list = []
@@ -153,7 +201,12 @@ def evaluate_one_method(model_name: str, lps: list) -> dict:
         test_systems = TEST_SYSTEMS.get(lp, [])
         test_data = load_lp_data(lp, test_systems)
 
-        result = evaluate_method_on_lp(lp, model_name, test_data)
+        result = evaluate_method_on_lp(
+            lp,
+            method_name,
+            test_data,
+            checkpoint_path=method_spec.get("checkpoint_path"),
+        )
 
         if "error" not in result:
             print(f"  {lp}: Spearman={result['spearman_r']:.3f} (n={result['n_samples']})")
@@ -179,24 +232,25 @@ def evaluate_one_method(model_name: str, lps: list) -> dict:
     }
 
 
-def run_evaluation(model_names: list, output_path: str, lps: list = None):
+def run_evaluation(method_specs: list[dict], output_path: str, lps: list = None):
     """Run test-split evaluation for all methods. Writes scores to output_path."""
     if lps is None:
         lps = ALL_LPS
 
     all_scores = {}
-    for model_name in model_names:
-        print(f"\n=== Evaluating: {model_name} ===")
-        result = evaluate_one_method(model_name, lps)
+    for method_spec in method_specs:
+        method_name = method_spec["name"]
+        print(f"\n=== Evaluating: {method_name} ===")
+        result = evaluate_one_method(method_spec, lps)
         if result:
-            all_scores[model_name] = {
+            all_scores[method_name] = {
                 "spearman_r": result["spearman_r"],
                 "pearson_r": result["pearson_r"],
                 "spearman_std": result["spearman_std"],
             }
-            print(f"  {model_name}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}, Std={result['spearman_std']:.3f}")
+            print(f"  {method_name}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}, Std={result['spearman_std']:.3f}")
         else:
-            print(f"  {model_name}: No successful evaluations")
+            print(f"  {method_name}: No successful evaluations")
 
     if not all_scores:
         print("ERROR: No methods produced valid results")
@@ -232,19 +286,19 @@ def main():
 
     # Resolve methods: explicit args first, then auto-detect from checkpoints
     if args.method:
-        model_names = args.method
+        method_specs = resolve_requested_methods(args.method)
     else:
-        model_names = enumerate_methods()
-        if not model_names:
+        method_specs = enumerate_methods()
+        if not method_specs:
             print("ERROR: No methods found in checkpoints/. Run method.sh first.")
             sys.exit(1)
 
     print(f"=== Test-slice evaluation (held-out MT systems) ===")
-    print(f"Methods: {model_names}")
+    print(f"Methods: {[spec['name'] for spec in method_specs]}")
     print(f"Output: {args.output}")
 
     lps = [args.lp] if args.lp else ALL_LPS
-    run_evaluation(model_names, args.output, lps)
+    run_evaluation(method_specs, args.output, lps)
 
 
 if __name__ == "__main__":
