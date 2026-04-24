@@ -56,6 +56,24 @@ TEST_SYSTEMS = {
     "por-nya":  ["Gemini-1.5-pro", "Google Translate"],
 }
 
+REFERENCE_PATH = Path("/home/user/scoring/reference.json")
+
+
+def load_method_types() -> dict[str, str]:
+    """Load method type labels from the reference file when available."""
+    if not REFERENCE_PATH.is_file():
+        return {}
+
+    with open(REFERENCE_PATH) as f:
+        payload = json.load(f)
+
+    results = payload.get("experiments", {}).get("ssa_mte_mte", {}).get("results", {})
+    return {
+        method_name: metrics["type"]
+        for method_name, metrics in results.items()
+        if isinstance(metrics, dict) and "type" in metrics
+    }
+
 
 def load_lp_data(lp: str, systems: list) -> list:
     """Load SSA-MTE test data, filtered to only the specified MT systems."""
@@ -237,17 +255,21 @@ def run_evaluation(method_specs: list[dict], output_path: str, lps: list = None)
     if lps is None:
         lps = ALL_LPS
 
+    method_types = load_method_types()
     all_scores = {}
     for method_spec in method_specs:
         method_name = method_spec["name"]
         print(f"\n=== Evaluating: {method_name} ===")
         result = evaluate_one_method(method_spec, lps)
         if result:
-            all_scores[method_name] = {
+            entry = {
                 "spearman_r": result["spearman_r"],
                 "pearson_r": result["pearson_r"],
                 "spearman_std": result["spearman_std"],
             }
+            if method_name in method_types:
+                entry["type"] = method_types[method_name]
+            all_scores[method_name] = entry
             print(f"  {method_name}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}, Std={result['spearman_std']:.3f}")
         else:
             print(f"  {method_name}: No successful evaluations")

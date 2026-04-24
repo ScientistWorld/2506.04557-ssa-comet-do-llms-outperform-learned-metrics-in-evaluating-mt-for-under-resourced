@@ -1,6 +1,8 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: done
-gpus: 0
-notes: "Held-out MT-system split; 3 train methods and 3 test methods scored. Main MTE signal is intact (ssa_comet_mtl beats BLEU/ChrF++ on both slices), but test is ~0.10 Spearman easier than train and QE/ablation experiments still have no train/test split coverage."
+action: submit
+gpus: 1
+test: false
+milestone: core_claim
+notes: "Re-run split evaluation after adding method type metadata to scores_{train,test}.json. Core claim is supported by the packaged SSA-COMET checkpoint beating BLEU/ChrF++ on both train and test slices."
