@@ -2,5 +2,5 @@
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
 action: done
-milestone: core_claim
-notes: "Restored an honest core-claim reproduction. Job 87c606e7-4dd ran the repaired checkpoint-backed SSA-COMET-MTL evaluator across all 11 SSA-MTE language pairs and reproduced the main MTE result at 0.630 Spearman / 0.688 Pearson versus the paper's 0.639 / 0.700, clearly beating reproduced BLEU (0.389 / 0.336) and ChrF++ (0.501 / 0.521). Environment and evaluation packaging are now usable."
+gpus: 0
+notes: "Train/test eval split: held-out MT systems per LP. Train ~40%, test ~60%. Added spearman_std metric. No scores produced (design only)."
