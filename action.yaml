@@ -3,4 +3,4 @@
 # only after your turn ends. Sleeping blocks the entire pipeline.
 action: done
 gpus: 0
-notes: "Train/test eval split: held-out MT systems per LP. Train ~40%, test ~60%. Added spearman_std metric. No scores produced (design only)."
+notes: "Improvements: multi-method iteration, _model_cache, metric descriptions complete. Split: held-out MT systems per LP (~40/60). spearman_std added. DESIGN_NOTES.md written."
