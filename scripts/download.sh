@@ -21,7 +21,7 @@ echo "=== SSA-COMET Download Script ==="
 echo "Target directory: ${DOWNLOAD_ROOT}"
 
 echo ""
-echo "[1/3] Downloading SSA-MTE test data..."
+echo "[1/4] Downloading SSA-MTE test data..."
 while read -r lp language; do
     lp_dir="${DATASET_DIR}/${lp}"
     test_file="${lp_dir}/test.jsonl"
@@ -49,7 +49,7 @@ por-nya Nyanja
 EOF
 
 echo ""
-echo "[2/3] Downloading SSA-COMET checkpoint..."
+echo "[2/4] Downloading SSA-COMET checkpoint..."
 if [ ! -s "${COMET_DIR}/checkpoints/model.ckpt" ]; then
     HF_HOME="$HF_CACHE_DIR" TRANSFORMERS_CACHE="$HF_CACHE_DIR" huggingface-cli download McGill-NLP/ssa-comet-mtl \
         checkpoints/model.ckpt \
@@ -70,13 +70,12 @@ fi
 
 echo ""
 echo "[4/4] Downloading AfroXLM-R encoder..."
-if [ ! -s "${ENCODER_DIR}/model.safetensors" ] || [ ! -s "${ENCODER_DIR}/spiece.model" ]; then
+if [ ! -s "${ENCODER_DIR}/model.safetensors" ] || [ ! -s "${ENCODER_DIR}/config.json" ] || [ ! -s "${ENCODER_DIR}/tokenizer.json" ] || [ ! -s "${ENCODER_DIR}/tokenizer_config.json" ]; then
     HF_HOME="$HF_CACHE_DIR" TRANSFORMERS_CACHE="$HF_CACHE_DIR" huggingface-cli download Davlan/afro-xlmr-large-76L \
         model.safetensors \
         config.json \
         tokenizer.json \
         tokenizer_config.json \
-        spiece.model \
         --local-dir "$ENCODER_DIR"
 else
     echo "  Davlan/afro-xlmr-large-76L: already exists"

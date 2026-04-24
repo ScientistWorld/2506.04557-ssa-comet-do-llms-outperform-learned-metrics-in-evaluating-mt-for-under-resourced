@@ -1,45 +1,32 @@
 # Research Direction
 
-Define the research direction a scientist must follow when trying to
-improve on the paper's results. This is about the methodological scope.
+This benchmark is about improving automatic evaluation of machine translation
+for low-resource African language pairs.
 
-## Research Problem
-This paper improves automatic evaluation of machine translation quality
-for under-resourced African languages. The core question is: how can
-we build a metric that accurately predicts human judgments of translation
-quality when training data is limited and languages are diverse?
+## In Scope
+- Build better sentence-level quality estimators that track human judgments on
+  SSA-MTE.
+- Improve robustness across diverse language pairs, especially harder
+  low-resource settings where lexical-overlap metrics are weak.
+- Strengthen both reference-based and reference-free evaluation if possible,
+  while keeping the same benchmark and scoring interface.
+- Pursue improvements that would remain useful in an offline, reusable metric
+  setting rather than a one-off judging pipeline.
 
-## Core Contribution
-The paper's novelty is combining an African-centric encoder (AfroXLMR)
-with multi-task learning (MTL) across multiple input configurations
-(source-translation, translation-reference, source-translation-reference)
-to predict human direct assessment scores. The scientist must work on
-improving this kind of contribution: how to build better learned metrics
-for African language MT evaluation.
+## Good Directions
+- Better use of the available supervision signal from human judgments
+- Better generalization across language pairs and domains
+- More stable behavior across language pairs instead of gains on only one easy
+  subset
+- Better reference-free scoring without harming the main reference-based task
+- Better calibration or ranking quality under the same evaluation protocol
 
-## Approach Scope
-The scientist should focus on the evaluation metric itself, specifically:
-- Improving correlation with human judgments across diverse African languages
-- Handling extremely low-resource languages (Twi, Luo, Yorùbá)
-- Reducing the gap between reference-based (MTE) and reference-free (QE) evaluation
-- Improving generalization to languages not seen during training
-
-The scientist may:
-- Fine-tune SSA-COMET with different hyperparameters
-- Add new training data or data augmentation strategies
-- Design curriculum learning or multi-stage training
-- Experiment with loss functions or score normalization
-- Improve robustness across language pairs with low inter-annotator agreement
-- Explore alternative input configurations or multi-view learning
-
-## Out of Bounds
-- Replacing the COMET-style regression framework with a different
-  paradigm (e.g., pure LLM prompting, retrieval-based methods).
-  The paper's thesis is that learned metrics can match LLMs while being
-  faster — switching to LLM prompting sidesteps that thesis.
-- Using proprietary models (GPT-4o, Gemini-2.5 Pro) as the evaluation
-  method — the goal is improving the metric itself, not the tool.
-- Ensemble methods that combine SSA-COMET with a separate LLM evaluator.
-  The goal is a single-metric contribution.
-- Improving only on high-resource African languages while ignoring
-  the low-resource ones. The paper's value is in the hard cases.
+## Out of Scope
+- Switching to a different problem such as MT generation, reranking, or
+  human-evaluation collection
+- Solving the benchmark with proprietary black-box judges that future agents
+  cannot reproduce offline
+- Changing the task definition or the reported metrics so scores are no longer
+  comparable to `reference.json`
+- Optimizing only a trivial subset of languages while ignoring the benchmark as
+  a whole

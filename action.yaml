@@ -1,5 +1,3 @@
-action: submit
-gpus: 1
-test: true
+action: done
 milestone: core_claim
-notes: "Run the repaired split benchmark with explicit BLEU/ChrF++/SSA-COMET-MTL methods and the new MTL-QE path to verify offline QE evaluation and extend beyond the main MTE result."
+notes: "Final verification passed; docs are method-safe, download paths are portable, and the workspace is ready as a core-claim research gym."

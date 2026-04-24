@@ -55,6 +55,11 @@
 - Extended the evaluator and the train/test split benchmark to support the paper's QE setting for the released unified MTL checkpoint by disabling the reference input at inference time.
 - Prepared a new GPU job that will score `bleu`, `chrf++`, `ssa_comet_mtl`, and `ssa_comet_mtl_qe` on both the train and held-out test MT-system splits; milestone stays at `core_claim` until those QE results actually run.
 
+### [2026-04-24 13:55] - core_claim
+- Final verification kept the milestone at `core_claim` after confirming the reproduced MTE result is real, the scoring files validate, and the train/test split artifacts are structurally sound.
+- Removed method leakage from the scientist-facing scoring docs and fixed a broken fresh-clone download dependency on a nonexistent `spiece.model` file.
+- Cleaned packaged workspace debris so the root and evaluation tree are closer to a reusable research gym instead of an intermediate debugging workspace.
+
 ### [2026-04-21 00:00] - none
 - Audited the existing reproduction path against the paper and the released checkpoint.
 - Identified that the active fast path was not faithful enough for milestone claims: it skipped checkpoint encoder weights and used a different execution path than the released COMET model.

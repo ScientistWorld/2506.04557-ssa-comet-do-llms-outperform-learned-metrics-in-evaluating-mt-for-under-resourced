@@ -1,45 +1,40 @@
 # Scientist Constraints
 
-A scientist agent will attempt to improve on your reproduced results.
-These constraints define what the scientist must hold fixed, so that
-any improvement reflects genuine methodological innovation — not just
-throwing more resources at the problem.
+These constraints keep the benchmark comparable across future scientist runs.
+They define what must stay fixed so that a score gain reflects a better
+translation-quality estimator rather than a different task or evaluation setup.
 
-## Model
-The scientist must use the pre-trained SSA-COMET-MTL model
-(`McGill-NLP/ssa-comet-mtl`) as the starting point.
-The base encoder (AfroXLMR-76L) and model architecture must remain fixed.
-The scientist may:
-- Fine-tune on the SSA-MTE training data
-- Add auxiliary training data
-- Modify the training procedure (learning rate, batch size, epochs)
-- Add adapter layers or modify the prediction head
-- Experiment with different input configurations
+## Task Scope
+- Stay within sentence-level machine-translation evaluation for the SSA-MTE
+  benchmark.
+- The primary objective is correlation with human direct-assessment scores on
+  the 11 standard SSA-MTE test language pairs.
+- Improvements must target the metric itself, not a different downstream task.
 
-The scientist may NOT:
-- Use a different base encoder (e.g., switch to XLM-R, mT5)
-- Scale up to a larger LLM-based evaluation
-- Use proprietary models (GPT-4o, Gemini-2.5 Pro, Claude-3.7)
+## Data Rules
+- Use the provided SSA-MTE data layout and the same train/test role split that
+  this workspace uses.
+- Do not tune on the held-out test judgments that drive `scores.json`,
+  `scores_train.json`, or `scores_test.json`.
+- Additional public training data is allowed only if it is documented and does
+  not change the evaluation protocol.
 
-## Data
-The scientist must use only the SSA-MTE training split for model
-development. The test set (scoring/predictions and scoring/scores.json)
-must be used ONLY for evaluation, never for training or hyperparameter
-selection.
+## Evaluation Rules
+- Compare methods with the same scoring pipeline in `scripts/evaluate.sh`,
+  `scripts/evaluate_train.sh`, and `scripts/evaluate_test.sh`.
+- Keep the reported metrics on the same scale as `scoring/reference.json`:
+  Spearman correlation is the primary metric, Pearson correlation is secondary,
+  and lower cross-language variability is preferred where reported.
+- The benchmark output format must remain compatible with `scoring/scores.json`.
 
-Allowed training data:
-- SSA-MTE training split (57K+ samples across 14+ language pairs)
-- WMT Non-African DA data (as used in the paper)
-- Any additional data the scientist can justify
-
-## Evaluation Protocol
-The scientist must evaluate using Spearman rank correlation against
-human z-normalized DA scores, averaged across the 11 standard language
-pairs (eng-amh, eng-hau, eng-kik, eng-kin, eng-luo, eng-twi, eng-yor,
-fra-ewe, fra-wol, por-vmw, por-nya).
+## Resource and Tooling Limits
+- No proprietary or paid API evaluators.
+- No hidden external judgments, private datasets, or extra test annotations.
+- Extra compute is allowed only if the resulting method still fits the same
+  offline evaluation workflow and can be scored through the packaged scripts.
 
 ## Compliance Checklist
-- [ ] Model is fine-tuned from McGill-NLP/ssa-comet-mtl (not a different architecture)
-- [ ] No proprietary LLM APIs used for evaluation
-- [ ] Test set used only for final evaluation, not training or tuning
-- [ ] Evaluation metric is Spearman correlation (primary) against human z-scores
+- [ ] Method is still an automatic MT-evaluation system, not a different task
+- [ ] Held-out SSA-MTE judgments were not used for training or tuning
+- [ ] Evaluation was run through the packaged scoring scripts
+- [ ] No proprietary APIs or private test data were introduced
