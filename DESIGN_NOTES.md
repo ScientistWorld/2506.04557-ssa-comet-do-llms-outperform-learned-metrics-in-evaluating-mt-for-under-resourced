@@ -1,0 +1,45 @@
+# Design Notes — SSA-COMET Train/Test Evaluation
+
+## Split Style
+
+**Held-out MT systems** per language pair. The SSA-MTE test set contains 4-6 MT systems per LP (Claude, GPT4o, GT, Gemini, M2M, NLLB, etc.). Train split uses the first ~4 systems; test split uses the remaining 1-2 systems (GT, M2M, Gemini variants). This is the primary anti-shortcut axis.
+
+**Why MT-system split is right for this paper**: The paper's core claim is that SSA-COMET evaluates MT quality by correlating with human judgments. Generalization to unseen translation systems is the key scientific property — a method that has learned system-specific shortcuts rather than genuine translation quality will fail on held-out systems. A random data split would test the same thing but is less targeted.
+
+**Alternative considered**: Random 50/50 data split. Rejected because per-system split directly tests the paper's generalization claim. Both train and test use the same 11 LPs and roughly equal sample counts (~1K per LP split), so difficulty is calibrated.
+
+## Metrics
+
+- `spearman_r` (coefficient 1.0): headline metric — rank correlation with human z-scores
+- `pearson_r` (coefficient 0.5): linear correlation — different angle on the same claim
+- `spearman_std` (coefficient -0.3): std of per-LP Spearman values — penalizes methods that perform well on some LPs but poorly on others, discouraging overfitting to a subset of languages
+
+All metrics measure the scientific quantity (correlation with human judgment), not agreement with paper values.
+
+## Multi-Method Support (improvement in this iteration)
+
+Both evaluators now enumerate ALL methods from `checkpoints/` and evaluate each. `--method` can be passed multiple times. This means:
+- A future agent that adds `ssa_comet_mtl_v2/` alongside `ssa_comet_mtl/` gets both evaluated on train AND test.
+- `scores_train.json` and `scores_test.json` contain entries for every method found.
+
+**Previously**: If multiple methods existed in checkpoints/, the evaluator would exit with an error.
+
+## Model Caching
+
+Both evaluators use a module-level `_model_cache` to avoid re-loading the model for each LP. The model is loaded once per method and reused across all LPs. This is important because COMET model loading is expensive (~30s). Without caching, iterating over multiple methods would reload the same model repeatedly.
+
+## Design Checks
+
+- No leakage: `eval/train/` and `eval/test/` are independent; neither imports from the other.
+- Split calibrated: both slices evaluate the same 11 LPs with comparable sample counts (~1K examples per LP).
+- `spearman_std` computed from per-LP values in both train and test evaluators.
+- All metrics in `reference.json` have `higher_is_better`, `coefficient`, and `description`.
+- `scoring/scores_train.json` and `scoring/scores_test.json` do NOT exist (created at runtime).
+- Both shell scripts pass all positional args to the Python evaluator (`"$@"`).
+
+## Runtime Concerns for Next Iteration
+
+- The evaluators require `eval/comet_inference.py` (specifically `CometDirectInference` and `resolve_comet_checkpoint`). These must exist and work. Verify `resolve_comet_checkpoint` handles whatever method names agents create — if an agent uses a checkpoint path that doesn't match the expected naming, the evaluation will fail silently.
+- por-vmw test split has only 1 MT system ("Gemini-1.5-pro"), giving the test slice for that LP ~232 examples. This is still statistically meaningful but consider it if Spearman on por-vmw is noisy.
+- `spearman_std` is a population std (ddof=0 by default in numpy). The coefficient is -0.3 — if std is 0.15, the penalty is -0.045, small relative to spearman_r improvements.
+- The evaluators write per-LP results into the return dicts but only the aggregate (avg spearman, avg pearson, std) goes into scores.json. Future iteration could expose per-LP breakdowns for more granular analysis.

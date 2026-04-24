@@ -38,8 +38,8 @@
       "weight": 0.3,
       "primary_metric": "spearman_r",
       "metrics": {
-        "spearman_r": {"higher_is_better": true, "coefficient": 1.0},
-        "pearson_r": {"higher_is_better": true, "coefficient": 0.5}
+        "spearman_r": {"higher_is_better": true, "coefficient": 1.0, "description": "Spearman rank correlation between predicted and human z-scores (Table 4)."},
+        "pearson_r": {"higher_is_better": true, "coefficient": 0.5, "description": "Pearson linear correlation for reference-free QE evaluation."}
       },
       "results": {
         "africomet_mtl_qe": {"type": "baseline",  "spearman_r": 0.490, "pearson_r": 0.542},
@@ -52,7 +52,7 @@
       "weight": 0.2,
       "primary_metric": "spearman_r",
       "metrics": {
-        "spearman_r": {"higher_is_better": true, "coefficient": 1.0}
+        "spearman_r": {"higher_is_better": true, "coefficient": 1.0, "description": "Spearman correlation measuring contribution of WMT Non-African data (Table 6)."}
       },
       "results": {
         "ssa_comet_stl_no_wmt": {"type": "proposed", "spearman_r": 0.577},

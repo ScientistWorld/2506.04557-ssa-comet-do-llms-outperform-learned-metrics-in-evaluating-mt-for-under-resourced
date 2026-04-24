@@ -7,11 +7,13 @@
 #
 # OUTPUT CONTRACT: Writes scoring/scores_train.json containing a JSON dict nested
 # by experiment, mirroring scoring/reference.json structure:
-#   {"experiments": {"ssa_mte_mte": {"results": {"<method>": {"spearman_r": ..., "pearson_r": ...}}}}
+#   {"experiments": {"ssa_mte_mte": {"results": {"<method>": {"spearman_r": ..., "pearson_r": ...}}}}}
+# Multiple methods are supported: each method in checkpoints/ is evaluated.
 #
 # Usage:
-#   ./evaluate_train.sh                       # auto-detect method in checkpoints/
-#   ./evaluate_train.sh McGill-NLP/ssa-comet-mtl  # specify method explicitly
+#   ./evaluate_train.sh                           # auto-detect all methods in checkpoints/
+#   ./evaluate_train.sh --method ssa_comet_mtl    # evaluate specific method(s)
+#   ./evaluate_train.sh --method m1 --method m2  # evaluate multiple methods
 
 set -euo pipefail
 
@@ -21,20 +23,15 @@ source /home/user/venv/bin/activate
 
 export PYTHONPATH="/home/user:${PYTHONPATH:-}"
 
-METHOD="${1:-}"
 OUTPUT="${SSA_COMET_SCORES_OUTPUT:-scoring/scores_train.json}"
-
-EXTRA_ARGS=()
-if [ -n "$METHOD" ]; then
-    EXTRA_ARGS+=(--method "$METHOD")
-fi
 
 echo "=== Train-slice evaluation ==="
 echo "Output: $OUTPUT"
+echo "Methods: ${*:-auto-detect from checkpoints/}"
 
 python3 /home/user/eval/train/evaluate.py \
     --output "$OUTPUT" \
-    "${EXTRA_ARGS[@]}"
+    "$@"
 
 echo ""
 echo "Train evaluation complete. Results written to $OUTPUT"

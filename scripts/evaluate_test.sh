@@ -8,11 +8,13 @@
 #
 # OUTPUT CONTRACT: Writes scoring/scores_test.json containing a JSON dict nested
 # by experiment, mirroring scoring/reference.json structure:
-#   {"experiments": {"ssa_mte_mte": {"results": {"<method>": {"spearman_r": ..., "pearson_r": ...}}}}
+#   {"experiments": {"ssa_mte_mte": {"results": {"<method>": {"spearman_r": ..., "pearson_r": ...}}}}}
+# Multiple methods are supported: each method found in checkpoints/ is evaluated.
 #
 # Usage:
-#   ./evaluate_test.sh                       # auto-detect method in checkpoints/
-#   ./evaluate_test.sh McGill-NLP/ssa-comet-mtl  # specify method explicitly
+#   ./evaluate_test.sh                           # auto-detect all methods in checkpoints/
+#   ./evaluate_test.sh --method ssa_comet_mtl    # evaluate specific method(s)
+#   ./evaluate_test.sh --method m1 --method m2  # evaluate multiple methods
 
 set -euo pipefail
 
@@ -22,20 +24,15 @@ source /home/user/venv/bin/activate
 
 export PYTHONPATH="/home/user:${PYTHONPATH:-}"
 
-METHOD="${1:-}"
 OUTPUT="${SSA_COMET_SCORES_OUTPUT:-scoring/scores_test.json}"
-
-EXTRA_ARGS=()
-if [ -n "$METHOD" ]; then
-    EXTRA_ARGS+=(--method "$METHOD")
-fi
 
 echo "=== Test-slice evaluation (held-out MT systems) ==="
 echo "Output: $OUTPUT"
+echo "Methods: ${*:-auto-detect from checkpoints/}"
 
 python3 /home/user/eval/test/evaluate.py \
     --output "$OUTPUT" \
-    "${EXTRA_ARGS[@]}"
+    "$@"
 
 echo ""
 echo "Test evaluation complete. Results written to $OUTPUT"

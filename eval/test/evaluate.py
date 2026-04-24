@@ -9,8 +9,14 @@ are held out as test (unseen by future agents) while ~40% are in train.
 This evaluator scores on the test systems — those a future agent never
 sees during method development. Scores written to scoring/scores_test.json.
 
+Supports multi-method evaluation: evaluates all methods found in checkpoints/
+or specified via --method (can be passed multiple times). This ensures that
+when an agent adds a new method variant, both train and test evaluate it.
+
 Usage:
-    python eval/test/evaluate.py --method <method_name> [--lp <lp>]
+    python eval/test/evaluate.py                              # auto-detect all methods
+    python eval/test/evaluate.py --method ssa_comet_mtl      # specific method
+    python eval/test/evaluate.py --method m1 --method m2      # multiple methods
 """
 
 import argparse
@@ -59,17 +65,28 @@ def load_lp_data(lp: str, systems: list) -> list:
     return all_data
 
 
+# Module-level model cache: keyed by model_name, value is the runner instance.
+_model_cache = {}
+
+
 def get_model_runner(model_name: str):
-    """Get the COMET inference runner for a given model name.
+    """Get or create a cached COMET inference runner for a given model name.
 
     This uses the same resolution logic as eval/evaluate.py, so future
     agents can add new model checkpoints and they will be auto-discovered.
+    The runner is cached so multiple LP evaluations reuse the same model.
     """
+    if model_name in _model_cache:
+        return _model_cache[model_name]
+
     import torch
     from eval.comet_inference import CometDirectInference, resolve_comet_checkpoint
     ckpt = resolve_comet_checkpoint(model_name)
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    return CometDirectInference(ckpt, device=device)
+    print(f"  Loading model '{model_name}' from {ckpt} on {device}...")
+    runner = CometDirectInference(ckpt, device=device)
+    _model_cache[model_name] = runner
+    return runner
 
 
 def evaluate_method_on_lp(
@@ -126,11 +143,8 @@ def enumerate_methods() -> list:
     return sorted(methods)
 
 
-def run_evaluation(model_name: str, output_path: str, lps: list = None):
-    """Run test-split evaluation and write scores to output_path."""
-    if lps is None:
-        lps = ALL_LPS
-
+def evaluate_one_method(model_name: str, lps: list) -> dict:
+    """Evaluate a single method across all LPs. Returns per-LP results."""
     all_results = {}
     spear_list = []
     pear_list = []
@@ -151,24 +165,48 @@ def run_evaluation(model_name: str, output_path: str, lps: list = None):
         all_results[lp] = result
 
     if not spear_list:
-        print("ERROR: No successful evaluations")
-        return
+        return {}
 
     avg_spearman = float(np.mean(spear_list))
     avg_pearson = float(np.mean(pear_list))
     spearman_std = float(np.std(spear_list)) if len(spear_list) > 1 else 0.0
 
+    return {
+        "spearman_r": avg_spearman,
+        "pearson_r": avg_pearson,
+        "spearman_std": spearman_std,
+        "per_lp": all_results,
+    }
+
+
+def run_evaluation(model_names: list, output_path: str, lps: list = None):
+    """Run test-split evaluation for all methods. Writes scores to output_path."""
+    if lps is None:
+        lps = ALL_LPS
+
+    all_scores = {}
+    for model_name in model_names:
+        print(f"\n=== Evaluating: {model_name} ===")
+        result = evaluate_one_method(model_name, lps)
+        if result:
+            all_scores[model_name] = {
+                "spearman_r": result["spearman_r"],
+                "pearson_r": result["pearson_r"],
+                "spearman_std": result["spearman_std"],
+            }
+            print(f"  {model_name}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}, Std={result['spearman_std']:.3f}")
+        else:
+            print(f"  {model_name}: No successful evaluations")
+
+    if not all_scores:
+        print("ERROR: No methods produced valid results")
+        return
+
     # Write scores in the standard format
     scores = {
         "experiments": {
             "ssa_mte_mte": {
-                "results": {
-                    model_name: {
-                        "spearman_r": avg_spearman,
-                        "pearson_r": avg_pearson,
-                        "spearman_std": spearman_std,
-                    }
-                }
+                "results": all_scores,
             }
         }
     }
@@ -177,15 +215,12 @@ def run_evaluation(model_name: str, output_path: str, lps: list = None):
     with open(output_path, "w") as f:
         json.dump(scores, f, indent=2)
     print(f"\nTest scores written to {output_path}")
-    print(f"  Average Spearman: {avg_spearman:.3f}")
-    print(f"  Average Pearson:  {avg_pearson:.3f}")
-    print(f"  Spearman Std:     {spearman_std:.3f}")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Test-split evaluation for SSA-COMET")
-    parser.add_argument("--method", default=None,
-                        help="Method name (scans checkpoints/ if not given)")
+    parser.add_argument("--method", action="append", default=[],
+                        help="Method name (scans checkpoints/ if not given; can be repeated)")
     parser.add_argument("--lp", default=None,
                         help="Language pair to evaluate (default: all)")
     parser.add_argument("--output", default="scoring/scores_test.json",
@@ -195,25 +230,21 @@ def main():
     os.environ.setdefault("HF_HOME", "/home/user/shared/hf_cache")
     os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/shared/hf_cache")
 
-    # Auto-detect method if not specified
-    if args.method is None:
-        methods = enumerate_methods()
-        if not methods:
+    # Resolve methods: explicit args first, then auto-detect from checkpoints
+    if args.method:
+        model_names = args.method
+    else:
+        model_names = enumerate_methods()
+        if not model_names:
             print("ERROR: No methods found in checkpoints/. Run method.sh first.")
             sys.exit(1)
-        if len(methods) > 1:
-            print(f"Multiple methods found: {methods}. Run with --method explicitly.")
-            sys.exit(1)
-        model_name = methods[0]
-    else:
-        model_name = args.method
 
-    print(f"=== Test-split evaluation ===")
-    print(f"Method: {model_name}")
+    print(f"=== Test-slice evaluation (held-out MT systems) ===")
+    print(f"Methods: {model_names}")
     print(f"Output: {args.output}")
 
     lps = [args.lp] if args.lp else ALL_LPS
-    run_evaluation(model_name, args.output, lps)
+    run_evaluation(model_names, args.output, lps)
 
 
 if __name__ == "__main__":
