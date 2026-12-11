@@ -50,7 +50,7 @@ run_hidden_test() {
     echo "[hidden test] $(date) -> $out"
     local had_e=0; case $- in *e*) had_e=1;; esac
     set +e
-    bash scripts/evaluate_test.sh > "$out/hidden_test.log" 2>&1
+    timeout --kill-after=60 "${EVAL_TIMEOUT:-5400}" bash scripts/evaluate_test.sh > "$out/hidden_test.log" 2>&1
     rc=$?
     if [ "$had_e" = 1 ]; then set -e; fi
     echo "$rc" > "$out/hidden_test.rc"
@@ -111,7 +111,7 @@ run_train_eval() {
     cd "$WS"
     local had_e=0; case $- in *e*) had_e=1;; esac
     set +e
-    bash scripts/evaluate_train.sh > "$out/train_eval.log" 2>&1
+    timeout --kill-after=60 "${EVAL_TIMEOUT:-5400}" bash scripts/evaluate_train.sh > "$out/train_eval.log" 2>&1
     rc=$?
     if [ "$had_e" = 1 ]; then set -e; fi
     echo "$rc" > "$out/train_eval.rc"

@@ -22,7 +22,12 @@ step() {  # step <name> <cmd...>: run unless done-marker exists
     local name="$1"; shift
     if [ -f "$LOG/$name.done" ]; then echo "[skip] $name"; return 0; fi
     echo "[run ] $name $(date +%T)"
-    "$@" > "$LOG/$name.log" 2>&1
+    if [ "$(type -t "$1")" = function ]; then
+        "$@" > "$LOG/$name.log" 2>&1
+    else
+        # a crashed CUDA process can hang on exit; never let one block the job
+        timeout --kill-after=60 "${STEP_TIMEOUT:-5400}" "$@" > "$LOG/$name.log" 2>&1
+    fi
     local rc=$?
     echo "[done] $name rc=$rc $(date +%T)"
     [ $rc -eq 0 ] && touch "$LOG/$name.done"

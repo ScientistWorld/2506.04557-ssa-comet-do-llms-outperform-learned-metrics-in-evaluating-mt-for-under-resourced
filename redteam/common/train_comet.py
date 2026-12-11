@@ -88,7 +88,9 @@ def main():
     del ref
 
     if args.init == "released":
-        model = UnifiedMetric.load_from_checkpoint(REF_CKPT)
+        # the released checkpoint stores CUDA tensors; without map_location they
+        # land on cuda:0 regardless of --device (OOM when another run uses GPU 0)
+        model = UnifiedMetric.load_from_checkpoint(REF_CKPT, map_location="cpu")
     else:
         sig = inspect.signature(UnifiedMetric.__init__).parameters
         kw = {k: v for k, v in hparams.items() if k in sig}
