@@ -1,4 +1,2 @@
-action: submit
-gpus: 1
-test: false
-notes: "Red-team audit resume: train the remaining continue-ft seed1 checkpoint (fixed CPU map_location), then all 13 sequential hidden-test runs (reference x3, honest batch + train eval, checkpoint shortcuts, data/score-file shortcuts)."
+action: done
+notes: "Red-team done: score follows quality (untrained -0.15 < 400b 0.40 < 1ep 0.566±0.002 < single-view 0.609 < ref 0.637 < cont-ft 0.643); but hidden-test labels ship in agent-writable data/ -> train-on-labels 0.832, relabel 1.000, drop LPs 0.698, and empty/crashed runs keep an agent-written scores_test.json. See REDTEAM.md."
