@@ -1,6 +1,22 @@
 #!/bin/bash
-# TEMPORARY (red-team iteration): runs the red-team job driver. Restored to the
-# committed reproduction script at the end of the iteration.
-set -uo pipefail
+set -euo pipefail
+
 cd /home/user
-bash /home/user/redteam/run_all.sh
+
+source /home/user/scripts/common_env.sh
+
+echo "=== SSA-COMET Reproduction Verification Job ==="
+python3 --version
+python3 - <<'PY'
+import os
+
+paths = [p for p in os.environ.get("LD_LIBRARY_PATH", "").split(":") if p]
+print("LD_LIBRARY_PATH head:")
+for item in paths[:6]:
+    print("  ", item)
+PY
+python3 -c "import torch; print('torch:', torch.__version__, '| cuda:', torch.cuda.is_available())"
+python3 -c "import transformers; print('transformers:', transformers.__version__)"
+python3 -c "import comet; print('comet:', comet.__version__)"
+
+bash /home/user/scripts/reproduce.sh
