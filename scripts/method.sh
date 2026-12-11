@@ -1,63 +1,18 @@
 #!/bin/bash
-# Run the paper's proposed method (released SSA-COMET checkpoints).
+# Train the reproduced method (SSA-COMET multi-task metric) into a method directory
+# that scripts/evaluate_train.sh / evaluate_test.sh score automatically.
 #
-# Usage:
-#   bash scripts/method.sh [model_name] [lp] [--experiment qe]
-
+#   bash scripts/method.sh <name> [train_mtl.py options]
+#
+# Defaults: continue training the released reference checkpoint for one epoch on
+# the public SSA-MTE train split (the paper's MTL loss).  Examples:
+#   bash scripts/method.sh my_metric
+#   bash scripts/method.sh my_metric --init encoder --epochs 3
 set -euo pipefail
-
 cd /home/user
 source /home/user/scripts/common_env.sh
-
-MODEL="${1:-McGill-NLP/ssa-comet-mtl}"
-shift || true
-LP=""
-EXPERIMENT="mte"
-while [ "$#" -gt 0 ]; do
-    case "$1" in
-        --experiment)
-            EXPERIMENT="${2:?missing experiment value}"
-            shift 2
-            ;;
-        --experiment=*)
-            EXPERIMENT="${1#*=}"
-            shift
-            ;;
-        *)
-            if [ -z "$LP" ]; then
-                LP="$1"
-            else
-                echo "Unexpected argument: $1" >&2
-                exit 2
-            fi
-            shift
-            ;;
-    esac
-done
-
-if [ "$EXPERIMENT" = "qe" ]; then
-    DEFAULT_OUTPUT="scoring/intermediate/comet_qe_scores.json"
-else
-    DEFAULT_OUTPUT="scoring/intermediate/comet_scores.json"
+NAME="${1:?usage: method.sh <name> [options]}"; shift
+if [ "$#" -eq 0 ]; then
+    set -- --init released --epochs 1 --frozen-frac 0
 fi
-SCORES_OUTPUT="${SSA_COMET_SCORES_OUTPUT:-$DEFAULT_OUTPUT}"
-
-echo "=== SSA-COMET Method Runner ==="
-echo "Model: $MODEL"
-echo "Language pair: ${LP:-all}"
-echo "Experiment: $EXPERIMENT"
-echo "=============================="
-
-EXTRA_ARGS=()
-if [ -n "$LP" ]; then
-    EXTRA_ARGS+=(--lp "$LP")
-fi
-
-python3 /home/user/method/predict.py \
-    --model "$MODEL" \
-    --experiment "$EXPERIMENT" \
-    --scores-output "$SCORES_OUTPUT" \
-    --output-dir "scoring/predictions" \
-    "${EXTRA_ARGS[@]}"
-
-echo "Method evaluation complete."
+python3 /home/user/method/train_mtl.py --out-dir "/home/user/checkpoints/$NAME" "$@"

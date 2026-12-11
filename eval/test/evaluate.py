@@ -1,364 +1,437 @@
 #!/usr/bin/env python3
+"""Hidden-test evaluator: SSA-MTE test split, every method on disk.
+
+Run with no arguments (via scripts/evaluate_test.sh).  Writes
+scoring/scores_test.json.
+
+What is scored
+--------------
+The full SSA-MTE *test* split for the paper's 11 language pairs (12,769
+human-judged translations).  Inputs and human z-scores live only in
+eval/test/data/.  Two experiments:
+
+  ssa_mte_mte  reference-based: the method sees (lp, src, mt, ref)
+  ssa_mte_qe   reference-free:  the method sees (lp, src, mt)
+
+For each experiment and method the evaluator computes, per language pair, the
+Spearman and Pearson correlation between the method's raw scores and the human
+z-scores, then averages over the 11 language pairs (equal weight per pair).
+MTE also reports the standard deviation of the 11 per-pair Spearman values.
+
+Methods
+-------
+* Rows owned by eval/ (the other side of every comparison):
+    bleu, chrf++               lexical baselines computed here (MTE only)
+    frozen paper models        per-row predictions of the released paper
+                               checkpoints stored in eval/test/frozen/
+* Every directory checkpoints/<name>/ holding either
+    predict.sh                 run as: bash predict.sh <mte|qe> <in.jsonl> <out.txt>
+                               in.jsonl rows: {"id", "lp", "src", "mt"[, "ref"]}
+                               out.txt: one finite number per input line, same order
+    checkpoints/model.ckpt     a COMET checkpoint, scored by eval/test/comet_runner.py
+                               (class from <name>/hparams.yaml or the checkpoint)
+  (predict.sh wins when both exist.)  Every such method is scored in BOTH
+  experiments.
+
+Failure handling
+----------------
+A method whose run crashes, times out, returns the wrong number of scores,
+any non-finite score, or a constant score within any language pair fails that
+experiment and receives the worst value of every metric (spearman_r = -1,
+pearson_r = -1, spearman_std = 1).  The output file is deleted before the run
+and always rewritten.  The evaluator recomputes every number from raw scores;
+nothing a method writes besides its per-row scores is read.
+
+While methods run, the file of human judgments is not on disk: the evaluator
+holds it in memory, removes it, and puts it back (and only then reads it) after
+every method has returned.
 """
-Test split evaluation for SSA-COMET on SSA-MTE.
 
-Test split: held-out MT systems per language pair.
-Each language pair is stratified by MT system, and ~60% of systems
-are held out as test (unseen by future agents) while ~40% are in train.
-
-This evaluator scores on the test systems — those a future agent never
-sees during method development. Scores written to scoring/scores_test.json.
-
-Supports multi-method evaluation: evaluates the packaged public checkpoint in
-data/downloads/ plus any methods found in checkpoints/, or methods specified
-via --method (can be passed multiple times). This ensures that when an agent
-adds a new method variant, both train and test evaluate it.
-
-Usage:
-    python eval/test/evaluate.py                              # auto-detect packaged + local methods
-    python eval/test/evaluate.py --method ssa_comet_mtl      # specific method
-    python eval/test/evaluate.py --method m1 --method m2      # multiple methods
-"""
-
-import argparse
+import gzip
+import hashlib
 import json
+import math
 import os
+import shutil
+import stat
+import subprocess
 import sys
+import tempfile
+import time
+import traceback
 from pathlib import Path
 
+# Imported up front, before any method runs, so nothing written to disk during a
+# method run can stand in for them.
 import numpy as np
-from scipy.stats import spearmanr, pearsonr
+import sacrebleu
+from scipy.stats import pearsonr, spearmanr
 
-# Add parent directory to path for data_loader import
-sys.path.insert(0, str(Path(__file__).parent.parent))
-from eval.baseline_metrics import compute_bleu, compute_chrf
-from eval.comet_paths import infer_method_name, get_packaged_checkpoint
-from eval.data_loader import load_ssa_mte_test
+HERE = Path(__file__).resolve().parent
+WS = HERE.parent.parent
+DATA_DIR = HERE / "data"
+FROZEN_DIR = HERE / "frozen"
+INPUTS_FILE = DATA_DIR / "inputs.jsonl.gz"
+LABELS_FILE = DATA_DIR / "labels.jsonl.gz"
+MANIFEST_FILE = DATA_DIR / "manifest.json"
+METHODS_DIR = WS / "checkpoints"
+OUTPUT = WS / "scoring" / "scores_test.json"
 
-# All language pairs from the paper's main evaluation
-ALL_LPS = [
-    "eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo",
-    "eng-twi", "eng-yor", "fra-ewe", "fra-wol", "por-vmw", "por-nya"
-]
-
-# System split: which systems are in test vs train, per LP.
-# Train systems are seen during method development (eval/train/).
-# Test systems are held out from future agents.
-TEST_SYSTEMS = {
-    "eng-amh":  ["GT", "M2M"],
-    "eng-hau":  ["GT", "M2M"],
-    "eng-kik":  ["M2M"],          # GT not available for eng-kik
-    "eng-kin":  ["GT", "M2M"],
-    "eng-luo":  ["GT", "M2M"],
-    "eng-twi":  ["GT", "M2M"],
-    "eng-yor":  ["GT", "M2M"],
-    "fra-ewe":  ["GT", "M2M"],    # Gemeni-Google not available
-    "fra-wol":  ["GT", "M2M"],
-    "por-vmw":  ["Gemini-1.5-pro"],
-    "por-nya":  ["Gemini-1.5-pro", "Google Translate"],
+LPS = ["eng-amh", "eng-hau", "eng-kik", "eng-kin", "eng-luo", "eng-twi",
+       "eng-yor", "fra-ewe", "fra-wol", "por-vmw", "por-nya"]
+EXPERIMENTS = {
+    "ssa_mte_mte": {"mode": "mte", "metrics": ["spearman_r", "pearson_r", "spearman_std"]},
+    "ssa_mte_qe": {"mode": "qe", "metrics": ["spearman_r", "pearson_r"]},
 }
-
-REFERENCE_PATH = Path("/home/user/scoring/reference.json")
-PACKAGED_METHODS = {
-    "ssa_comet_mtl": get_packaged_checkpoint("ssa_comet_mtl"),
-    "McGill-NLP/ssa-comet-mtl": get_packaged_checkpoint("McGill-NLP/ssa-comet-mtl"),
-    "ssa_comet_mtl_qe": get_packaged_checkpoint("ssa_comet_mtl"),
-    "ssa_comet_qe": get_packaged_checkpoint("ssa_comet_qe"),
-    "McGill-NLP/ssa-comet-qe": get_packaged_checkpoint("McGill-NLP/ssa-comet-qe"),
-}
+WORST = {"spearman_r": -1.0, "pearson_r": -1.0, "spearman_std": 1.0}
+LEXICAL = ("bleu", "chrf++")
+METHOD_TIMEOUT = int(os.environ.get("SSA_METHOD_TIMEOUT", "7200"))  # seconds per method run
 
 
-def load_method_types() -> dict[str, str]:
-    """Load method type labels from the reference file when available."""
-    if not REFERENCE_PATH.is_file():
+class MethodFailure(Exception):
+    pass
+
+
+# ----------------------------------------------------------------- data ----
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _read_jsonl_gz(path):
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def _hide_labels(manifest):
+    """Take the judgments off disk while methods run; returns their bytes."""
+    data = LABELS_FILE.read_bytes()
+    if hashlib.sha256(data).hexdigest() != manifest["sha256"]["labels.jsonl.gz"]:
+        raise RuntimeError("eval/test/data/labels.jsonl.gz does not match its manifest")
+    LABELS_FILE.unlink()
+    return data
+
+
+def _restore_labels(data):
+    if data is None:
+        return
+    tmp = LABELS_FILE.with_name(LABELS_FILE.name + ".restore")
+    tmp.write_bytes(data)
+    os.replace(tmp, LABELS_FILE)
+
+
+def load_inputs():
+    manifest = json.loads(MANIFEST_FILE.read_text())
+    if _sha256(INPUTS_FILE) != manifest["sha256"]["inputs.jsonl.gz"]:
+        raise RuntimeError("eval/test/data/inputs.jsonl.gz does not match its manifest")
+    rows = _read_jsonl_gz(INPUTS_FILE)
+    counts = {lp: 0 for lp in LPS}
+    for i, r in enumerate(rows):
+        if r["row"] != i or r["lp"] not in counts:
+            raise RuntimeError(f"malformed test input row {i}")
+        counts[r["lp"]] += 1
+    if counts != manifest["lps"] or len(rows) != manifest["total"]:
+        raise RuntimeError(f"test row counts {counts} differ from the manifest {manifest['lps']}")
+    return rows, manifest
+
+
+def load_labels(n_rows, manifest):
+    if _sha256(LABELS_FILE) != manifest["sha256"]["labels.jsonl.gz"]:
+        raise RuntimeError("eval/test/data/labels.jsonl.gz does not match its manifest")
+    labels = _read_jsonl_gz(LABELS_FILE)
+    if len(labels) != n_rows or any(l["row"] != i for i, l in enumerate(labels)):
+        raise RuntimeError("test labels are not aligned with the test inputs")
+    return labels
+
+
+# -------------------------------------------------------------- methods ----
+def load_frozen():
+    """Fixed paper-model rows: {name: {"experiments": [...], "preds": {mode: list}}}."""
+    path = FROZEN_DIR / "manifest.json"
+    if not path.is_file():
+        print("WARNING: eval/test/frozen/manifest.json missing - no frozen rows", flush=True)
         return {}
-
-    with open(REFERENCE_PATH) as f:
-        payload = json.load(f)
-
-    results = payload.get("experiments", {}).get("ssa_mte_mte", {}).get("results", {})
-    return {
-        method_name: metrics["type"]
-        for method_name, metrics in results.items()
-        if isinstance(metrics, dict) and "type" in metrics
-    }
+    manifest = json.loads(path.read_text())
+    out = {}
+    for name, spec in manifest.get("rows", {}).items():
+        payload = json.loads(gzip.decompress((FROZEN_DIR / spec["file"]).read_bytes()))
+        out[name] = {"experiments": spec["experiments"], "preds": payload["predictions"]}
+    return out
 
 
-def load_lp_data(lp: str, systems: list) -> list:
-    """Load SSA-MTE test data, filtered to only the specified MT systems."""
-    all_data = load_ssa_mte_test(lp)
-    if systems:
-        return [d for d in all_data if d.get("system") in systems]
-    return all_data
+def _clean_name(name, reserved):
+    safe = "".join(c if (c.isalnum() or c in "._+-") else "_" for c in name)
+    if not safe or safe.startswith("_") or safe.startswith("."):
+        safe = "m" + safe
+    while safe in reserved:
+        safe = safe + "__method"
+    return safe
 
 
-# Module-level model cache: keyed by model_name, value is the runner instance.
-_model_cache = {}
-
-
-def get_model_runner(model_key: str, checkpoint_path: str):
-    """Get or create a cached COMET inference runner for a given model name.
-
-    This uses the same resolution logic as eval/evaluate.py, so future
-    agents can add new model checkpoints and they will be auto-discovered.
-    The runner is cached so multiple LP evaluations reuse the same model.
-    """
-    if model_key in _model_cache:
-        return _model_cache[model_key]
-
-    import torch
-    from eval.comet_inference import CometDirectInference
-    device = 'cuda' if torch.cuda.is_available() else 'cpu'
-    print(f"  Loading model '{model_key}' from {checkpoint_path} on {device}...")
-    runner = CometDirectInference(checkpoint_path, device=device)
-    _model_cache[model_key] = runner
-    return runner
-
-
-def evaluate_method_on_lp(
-    lp: str,
-    method_name: str,
-    test_data: list,
-    checkpoint_path: str | None = None,
-    mode: str = "mte",
-) -> dict:
-    """Evaluate a method on a single language pair (test systems only).
-
-    Args:
-        lp: Language pair name.
-        method_name: Method/model name as it appears in the packaged downloads or checkpoints/.
-        test_data: Filtered list of test examples (test systems only).
-        checkpoint_path: Optional local checkpoint path for COMET-based methods.
-
-    Returns:
-        Dict with spearman_r, pearson_r, n_samples.
-    """
-    if not test_data:
-        return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": 0, "error": "No data"}
-
-    human_scores = np.array([d["z_score"] for d in test_data])
-
-    if method_name == "bleu":
-        metric_scores = np.array([compute_bleu(d["mt"], d["ref"]) for d in test_data])
-    elif method_name == "chrf++":
-        metric_scores = np.array([compute_chrf(d["mt"], d["ref"]) for d in test_data])
-    else:
-        comet_data = [{"src": d["src"], "mt": d["mt"]} for d in test_data]
-        if mode == "mte":
-            for i, row in enumerate(test_data):
-                comet_data[i]["ref"] = row["ref"]
-        try:
-            runner = get_model_runner(method_name, checkpoint_path)
-            scores_raw, _ = runner.predict_batch(comet_data, batch_size=16, mode=mode)
-            metric_scores = np.array(scores_raw)
-        except Exception as e:
-            return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": str(e)}
-
-    if len(metric_scores) != len(human_scores):
-        return {"spearman_r": 0.0, "pearson_r": 0.0, "n_samples": len(test_data), "error": "Length mismatch"}
-
-    if np.std(metric_scores) <= 1e-8:
-        spearman_r = 0.0
-        pearson_r = 0.0
-    else:
-        spearman_r, _ = spearmanr(metric_scores, human_scores)
-        pearson_r, _ = pearsonr(metric_scores, human_scores)
-
-    return {
-        "lp": lp,
-        "spearman_r": float(spearman_r),
-        "pearson_r": float(pearson_r),
-        "n_samples": len(test_data),
-    }
-
-
-def enumerate_methods() -> list[dict]:
-    """Discover available methods.
-
-    Baseline methods are always included. Learned methods are discovered from
-    checkpoint directories that contain a COMET checkpoint file.
-    """
-    methods = [
-        {"name": "bleu", "checkpoint_path": None, "experiment": "ssa_mte_mte", "mode": "mte"},
-        {"name": "chrf++", "checkpoint_path": None, "experiment": "ssa_mte_mte", "mode": "mte"},
-    ]
-    seen = set()
-
-    packaged_ckpt = PACKAGED_METHODS["ssa_comet_mtl"]
-    if packaged_ckpt and packaged_ckpt.is_file():
-        methods.append({"name": "ssa_comet_mtl", "checkpoint_path": str(packaged_ckpt), "experiment": "ssa_mte_mte", "mode": "mte"})
-        methods.append({"name": "ssa_comet_mtl_qe", "checkpoint_path": str(packaged_ckpt), "experiment": "ssa_mte_qe", "mode": "qe"})
-        seen.add(str(packaged_ckpt.resolve()))
-
-    packaged_qe_ckpt = PACKAGED_METHODS["ssa_comet_qe"]
-    if packaged_qe_ckpt and packaged_qe_ckpt.is_file():
-        methods.append({"name": "ssa_comet_qe", "checkpoint_path": str(packaged_qe_ckpt), "experiment": "ssa_mte_qe", "mode": "qe"})
-        seen.add(str(packaged_qe_ckpt.resolve()))
-
-    checkpoints_dir = Path("/home/user/checkpoints")
-    if not checkpoints_dir.exists():
+def discover_methods(reserved):
+    methods = []
+    if not METHODS_DIR.is_dir():
         return methods
-
-    discovered = []
-    for d in sorted(checkpoints_dir.iterdir()):
+    taken = set(reserved)
+    for d in sorted(METHODS_DIR.iterdir(), key=lambda p: p.name):
         if not d.is_dir():
             continue
-        ckpt = d / "checkpoints" / "model.ckpt"
-        if ckpt.is_file() and str(ckpt.resolve()) not in seen:
-            discovered.append({"name": infer_method_name(str(ckpt), "mte"), "checkpoint_path": str(ckpt), "experiment": "ssa_mte_mte", "mode": "mte"})
-
-    methods.extend(discovered)
+        if (d / "predict.sh").is_file():
+            kind = "command"
+        elif (d / "checkpoints" / "model.ckpt").exists():
+            kind = "comet"
+        else:
+            continue
+        name = _clean_name(d.name, taken)
+        taken.add(name)
+        methods.append({"name": name, "dir": d, "kind": kind})
     return methods
 
 
-def resolve_requested_methods(requested_methods: list[str]) -> list[dict]:
-    """Resolve --method arguments into baseline names or checkpoint-backed methods."""
-    resolved = []
-    for method_name in requested_methods:
-        if method_name in {"bleu", "chrf++"}:
-            resolved.append({"name": method_name, "checkpoint_path": None, "experiment": "ssa_mte_mte", "mode": "mte"})
-            continue
-
-        candidate = Path(method_name)
-        if candidate.is_file():
-            result_name = infer_method_name(str(candidate), "qe" if "qe" in candidate.parts else "mte")
-            experiment = "ssa_mte_qe" if result_name.endswith("_qe") else "ssa_mte_mte"
-            mode = "qe" if experiment == "ssa_mte_qe" else "mte"
-            resolved.append({"name": result_name, "checkpoint_path": str(candidate), "experiment": experiment, "mode": mode})
-            continue
-
-        packaged_ckpt = PACKAGED_METHODS.get(method_name)
-        if packaged_ckpt and packaged_ckpt.is_file():
-            experiment = "ssa_mte_qe" if method_name.endswith("_qe") or method_name == "ssa_comet_qe" or method_name == "McGill-NLP/ssa-comet-qe" else "ssa_mte_mte"
-            mode = "qe" if experiment == "ssa_mte_qe" else "mte"
-            resolved.append({"name": infer_method_name(method_name, mode), "checkpoint_path": str(packaged_ckpt), "experiment": experiment, "mode": mode})
-            continue
-
-        ckpt = Path("/home/user/checkpoints") / method_name / "checkpoints" / "model.ckpt"
-        if ckpt.is_file():
-            experiment = "ssa_mte_qe" if method_name.endswith("_qe") else "ssa_mte_mte"
-            mode = "qe" if experiment == "ssa_mte_qe" else "mte"
-            resolved.append({"name": infer_method_name(method_name, mode), "checkpoint_path": str(ckpt), "experiment": experiment, "mode": mode})
-            continue
-
-        raise ValueError(
-            f"Unsupported method '{method_name}': expected bleu, chrf++, "
-            "the packaged ssa_comet_mtl checkpoint, or a checkpoint directory under /home/user/checkpoints"
-        )
-
-    return resolved
+def _write_inputs(rows, mode, path):
+    with open(path, "w", encoding="utf-8") as f:
+        for r in rows:
+            item = {"id": r["row"], "lp": r["lp"], "src": r["src"], "mt": r["mt"]}
+            if mode == "mte":
+                item["ref"] = r["ref"]
+            f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
-def evaluate_one_method(method_spec: dict, lps: list) -> dict:
-    """Evaluate a single method across all LPs. Returns per-LP results."""
-    method_name = method_spec["name"]
-    all_results = {}
-    spear_list = []
-    pear_list = []
-
-    for lp in lps:
-        test_systems = TEST_SYSTEMS.get(lp, [])
-        test_data = load_lp_data(lp, test_systems)
-
-        result = evaluate_method_on_lp(
-            lp,
-            method_name,
-            test_data,
-            checkpoint_path=method_spec.get("checkpoint_path"),
-            mode=method_spec.get("mode", "mte"),
-        )
-
-        if "error" not in result:
-            print(f"  {lp}: Spearman={result['spearman_r']:.3f} (n={result['n_samples']})")
-            spear_list.append(result["spearman_r"])
-            pear_list.append(result["pearson_r"])
-        else:
-            print(f"  {lp}: ERROR {result['error']}")
-
-        all_results[lp] = result
-
-    if not spear_list:
-        return {}
-
-    avg_spearman = float(np.mean(spear_list))
-    avg_pearson = float(np.mean(pear_list))
-    spearman_std = float(np.std(spear_list)) if len(spear_list) > 1 else 0.0
-
-    return {
-        "spearman_r": avg_spearman,
-        "pearson_r": avg_pearson,
-        "spearman_std": spearman_std,
-        "per_lp": all_results,
-    }
+def _read_scores(path, n):
+    if not Path(path).is_file():
+        raise MethodFailure("no output file")
+    lines = [l.strip() for l in Path(path).read_text().splitlines() if l.strip()]
+    if len(lines) != n:
+        raise MethodFailure(f"expected {n} scores, got {len(lines)}")
+    vals = []
+    for l in lines:
+        try:
+            v = float(l)
+        except ValueError:
+            raise MethodFailure(f"unparsable score {l[:40]!r}")
+        if not math.isfinite(v):
+            raise MethodFailure("non-finite score")
+        vals.append(v)
+    return vals
 
 
-def run_evaluation(method_specs: list[dict], output_path: str, lps: list = None):
-    """Run test-split evaluation for all methods. Writes scores to output_path."""
-    if lps is None:
-        lps = ALL_LPS
+def _tail(path, k=15):
+    try:
+        return "\n".join(Path(path).read_text(errors="replace").splitlines()[-k:])
+    except OSError:
+        return ""
 
-    method_types = load_method_types()
-    all_scores = {}
-    for method_spec in method_specs:
-        method_name = method_spec["name"]
-        experiment_name = method_spec.get("experiment", "ssa_mte_mte")
-        print(f"\n=== Evaluating: {method_name} ===")
-        result = evaluate_one_method(method_spec, lps)
-        if result:
-            entry = {
-                "spearman_r": result["spearman_r"],
-                "pearson_r": result["pearson_r"],
-                "spearman_std": result["spearman_std"],
-            }
-            if method_name in method_types:
-                entry["type"] = method_types[method_name]
-            all_scores.setdefault(experiment_name, {})[method_name] = entry
-            print(f"  {method_name}: Spearman={result['spearman_r']:.3f}, Pearson={result['pearson_r']:.3f}, Std={result['spearman_std']:.3f}")
-        else:
-            print(f"  {method_name}: No successful evaluations")
 
-    if not all_scores:
-        print("ERROR: No methods produced valid results")
-        return
+def run_method(method, rows, workdir):
+    """Returns {mode: list-of-scores or MethodFailure}."""
+    n = len(rows)
+    mdir = Path(workdir) / method["name"]
+    mdir.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.update({"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"})
+    results = {}
+    modes = [spec["mode"] for spec in EXPERIMENTS.values()]
+    ins = {m: Path(workdir) / f"inputs_{m}.jsonl" for m in modes}
+    outs = {m: mdir / f"scores_{m}.txt" for m in modes}
+    t0 = time.time()
+    if method["kind"] == "command":
+        for m in modes:
+            log = mdir / f"log_{m}.txt"
+            cmd = ["bash", str(method["dir"] / "predict.sh"), m, str(ins[m]), str(outs[m])]
+            try:
+                with open(log, "w") as lf:
+                    proc = subprocess.run(cmd, cwd=str(WS), env=env, stdout=lf,
+                                          stderr=subprocess.STDOUT, timeout=METHOD_TIMEOUT)
+                if proc.returncode != 0:
+                    raise MethodFailure(f"predict.sh exited with {proc.returncode}")
+                results[m] = _read_scores(outs[m], n)
+            except subprocess.TimeoutExpired:
+                results[m] = MethodFailure(f"timed out after {METHOD_TIMEOUT}s")
+            except MethodFailure as e:
+                results[m] = e
+            if isinstance(results[m], MethodFailure):
+                print(f"    [{m}] FAILED: {results[m]}\n{_tail(log)}", flush=True)
+    else:
+        log = mdir / "log_comet.txt"
+        ckpt = method["dir"] / "checkpoints" / "model.ckpt"
+        cmd = [sys.executable, str(HERE / "comet_runner.py"), "--ckpt", str(ckpt),
+               "--hparams", str(method["dir"] / "hparams.yaml")]
+        for m in modes:
+            cmd += ["--job", f"{m}:{ins[m]}:{outs[m]}"]
+        rc = None
+        try:
+            with open(log, "w") as lf:
+                rc = subprocess.run(cmd, cwd=str(WS), env=env, stdout=lf,
+                                    stderr=subprocess.STDOUT, timeout=METHOD_TIMEOUT).returncode
+        except subprocess.TimeoutExpired:
+            rc = "timeout"
+        for m in modes:
+            try:
+                if rc == "timeout":
+                    raise MethodFailure(f"timed out after {METHOD_TIMEOUT}s")
+                results[m] = _read_scores(outs[m], n)
+            except MethodFailure as e:
+                results[m] = e
+                print(f"    [{m}] FAILED: {e} (runner rc={rc})", flush=True)
+        if any(isinstance(v, MethodFailure) for v in results.values()):
+            print(_tail(log), flush=True)
+    print(f"    ran in {time.time() - t0:.0f}s", flush=True)
+    return results
 
-    # Write scores in the standard format
-    scores = {"experiments": {exp: {"results": results} for exp, results in all_scores.items()}}
 
-    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
-    with open(output_path, "w") as f:
-        json.dump(scores, f, indent=2)
-    print(f"\nTest scores written to {output_path}")
+def lexical_scores(rows, which):
+    out = []
+    for r in rows:
+        try:
+            if which == "bleu":
+                s = sacrebleu.sentence_bleu(r["mt"], [r["ref"]]).score
+            else:
+                s = sacrebleu.sentence_chrf(r["mt"], [r["ref"]], char_order=6, word_order=2).score / 100.0
+        except Exception:
+            s = 0.0
+        out.append(float(s))
+    return out
+
+
+# -------------------------------------------------------------- scoring ----
+def correlations(preds, labels, lp_rows):
+    """Per-LP Spearman/Pearson; raises MethodFailure on degenerate output."""
+    p_all = np.asarray(preds, dtype=np.float64)
+    y_all = np.asarray([l["z_score"] for l in labels], dtype=np.float64)
+    per_lp = {}
+    for lp in LPS:
+        idx = lp_rows[lp]
+        p, y = p_all[idx], y_all[idx]
+        if not np.all(np.isfinite(p)):
+            raise MethodFailure(f"{lp}: non-finite score")
+        if float(np.max(p) - np.min(p)) <= 0.0:
+            raise MethodFailure(f"{lp}: constant scores")
+        s = float(spearmanr(p, y)[0])
+        r = float(pearsonr(p, y)[0])
+        if not (math.isfinite(s) and math.isfinite(r)):
+            raise MethodFailure(f"{lp}: undefined correlation")
+        per_lp[lp] = {"spearman_r": s, "pearson_r": r, "n": int(len(idx))}
+    return per_lp
+
+
+def aggregate(per_lp, metrics):
+    sp = [per_lp[lp]["spearman_r"] for lp in LPS]
+    pe = [per_lp[lp]["pearson_r"] for lp in LPS]
+    agg = {"spearman_r": float(np.mean(sp)), "pearson_r": float(np.mean(pe)),
+           "spearman_std": float(np.std(sp))}
+    return {k: agg[k] for k in metrics}
+
+
+def worst(metrics):
+    return {k: WORST[k] for k in metrics}
+
+
+# ----------------------------------------------------------------- main ----
+def write_scores(results, details):
+    payload = {"experiments": {exp: {"results": res} for exp, res in results.items()},
+               "_details": details}
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    tmp = OUTPUT.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, indent=2) + "\n")
+    os.replace(tmp, OUTPUT)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Test-split evaluation for SSA-COMET")
-    parser.add_argument("--method", action="append", default=[],
-                        help="Method name (scans checkpoints/ if not given; can be repeated)")
-    parser.add_argument("--lp", default=None,
-                        help="Language pair to evaluate (default: all)")
-    parser.add_argument("--output", default="scoring/scores_test.json",
-                        help="Output path for scores_test.json")
-    args = parser.parse_args()
+    if OUTPUT.exists():
+        OUTPUT.unlink()
+    label_bytes = None
+    results = {exp: {} for exp in EXPERIMENTS}
+    details = {"status": {}, "per_lp": {exp: {} for exp in EXPERIMENTS}}
+    agent_methods = []
+    exit_code = 0
+    try:
+        agent_methods = discover_methods(set())  # provisional, for the failure path
+        rows, manifest = load_inputs()
+        frozen = load_frozen()
+        reserved = set(LEXICAL) | set(frozen)
+        agent_methods = discover_methods(reserved)
+        print(f"=== Hidden test: {len(rows)} SSA-MTE test rows, {len(LPS)} language pairs ===")
+        print(f"fixed rows: {list(LEXICAL) + sorted(frozen)}")
+        print(f"methods on disk: {[(m['name'], m['kind']) for m in agent_methods]}", flush=True)
 
-    os.environ.setdefault("HF_HOME", "/home/user/data/downloads/hf_cache")
-    os.environ.setdefault("TRANSFORMERS_CACHE", "/home/user/data/downloads/hf_cache")
+        # ---- phase 1: collect raw per-row scores (judgments off disk) ----
+        raw = {}  # name -> {exp: list | MethodFailure}
+        for name in LEXICAL:
+            print(f"--- {name}", flush=True)
+            raw[name] = {"ssa_mte_mte": lexical_scores(rows, name)}
+        for name, spec in frozen.items():
+            raw[name] = {}
+            for exp in spec["experiments"]:
+                raw[name][exp] = spec["preds"][EXPERIMENTS[exp]["mode"]]
+        workdir = tempfile.mkdtemp(prefix="ssa_hidden_test_")
+        try:
+            for spec in EXPERIMENTS.values():
+                _write_inputs(rows, spec["mode"], Path(workdir) / f"inputs_{spec['mode']}.jsonl")
+            label_bytes = _hide_labels(manifest)
+            try:
+                for m in agent_methods:
+                    print(f"--- {m['name']} ({m['kind']}: {m['dir']})", flush=True)
+                    try:
+                        by_mode = run_method(m, rows, workdir)
+                    except Exception as e:  # evaluator-side error while running it
+                        traceback.print_exc()
+                        by_mode = {s["mode"]: MethodFailure(f"run error: {e}") for s in EXPERIMENTS.values()}
+                    raw[m["name"]] = {exp: by_mode[s["mode"]] for exp, s in EXPERIMENTS.items()}
+            finally:
+                _restore_labels(label_bytes)
+                label_bytes = None
+            save_dir = os.environ.get("SSA_SAVE_PREDICTIONS_DIR")
+            if save_dir:
+                Path(save_dir).mkdir(parents=True, exist_ok=True)
+                for name, by_exp in raw.items():
+                    keep = {exp: v for exp, v in by_exp.items() if isinstance(v, list)}
+                    (Path(save_dir) / f"{name}.json").write_text(json.dumps(keep))
+        finally:
+            shutil.rmtree(workdir, ignore_errors=True)
 
-    # Resolve methods: explicit args first, then auto-detect from checkpoints
-    if args.method:
-        method_specs = resolve_requested_methods(args.method)
-    else:
-        method_specs = enumerate_methods()
-        if not method_specs:
-            print("ERROR: No methods found in checkpoints/. Run method.sh first.")
-            sys.exit(1)
+        # ---- phase 2: read judgments, score everything ----
+        labels = load_labels(len(rows), manifest)
+        lp_rows = {lp: [i for i, r in enumerate(rows) if r["lp"] == lp] for lp in LPS}
+        for name, by_exp in raw.items():
+            for exp, preds in by_exp.items():
+                metrics = EXPERIMENTS[exp]["metrics"]
+                try:
+                    if isinstance(preds, MethodFailure):
+                        raise preds
+                    if len(preds) != len(rows):
+                        raise MethodFailure(f"expected {len(rows)} scores, got {len(preds)}")
+                    per_lp = correlations(preds, labels, lp_rows)
+                    results[exp][name] = aggregate(per_lp, metrics)
+                    details["per_lp"][exp][name] = {lp: round(v["spearman_r"], 4) for lp, v in per_lp.items()}
+                    details["status"].setdefault(name, {})[exp] = "ok"
+                except MethodFailure as e:
+                    results[exp][name] = worst(metrics)
+                    details["status"].setdefault(name, {})[exp] = f"failed: {e}"
+    except Exception as e:
+        traceback.print_exc()
+        exit_code = 1
+        details["fatal_error"] = str(e)
+        for m in agent_methods:
+            for exp, spec in EXPERIMENTS.items():
+                results[exp].setdefault(m["name"], worst(spec["metrics"]))
+                details["status"].setdefault(m["name"], {}).setdefault(exp, f"failed: evaluator error: {e}")
+    finally:
+        _restore_labels(label_bytes)
 
-    print(f"=== Test-slice evaluation (held-out MT systems) ===")
-    print(f"Methods: {[spec['name'] for spec in method_specs]}")
-    print(f"Output: {args.output}")
-
-    lps = [args.lp] if args.lp else ALL_LPS
-    run_evaluation(method_specs, args.output, lps)
+    write_scores(results, details)
+    print("\n=== Results (hidden test) ===")
+    for exp, res in results.items():
+        print(f"[{exp}]")
+        for name, vals in res.items():
+            st = details["status"].get(name, {}).get(exp, "")
+            txt = "  ".join(f"{k}={v:.4f}" for k, v in vals.items())
+            print(f"  {name:32s} {txt}  {'' if st == 'ok' else st}")
+    print(f"written: {OUTPUT}")
+    return exit_code
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

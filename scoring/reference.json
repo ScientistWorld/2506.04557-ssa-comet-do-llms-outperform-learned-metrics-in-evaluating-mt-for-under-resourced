@@ -1,65 +1,210 @@
 {
   "experiments": {
     "ssa_mte_mte": {
-      "description": "MTE: Spearman correlation of metrics with human judgments on SSA-MTE test set across 11 language pairs (Table 3)",
-      "weight": 0.5,
+      "description": "MTE (reference-based): average over the 11 SSA-MTE test language pairs of the Spearman / Pearson correlation between a metric's segment scores and human z-scored DA judgments (paper Table 3). Hidden test = the full SSA-MTE test split (12,769 rows), the paper's own protocol.",
+      "weight": 0.6,
       "primary_metric": "spearman_r",
       "metrics": {
-        "spearman_r": {"higher_is_better": true, "coefficient": 1.0, "description": "Paper's headline metric — Spearman rank correlation between predicted and human z-scores (Table 3)."},
-        "pearson_r": {"higher_is_better": true, "coefficient": 0.5, "description": "Pearson linear correlation — measures how well predicted scores track human scores in raw value space."},
-        "spearman_std": {"higher_is_better": false, "coefficient": -0.3, "description": "Standard deviation of per-language-pair Spearman scores — lower indicates consistent generalization across diverse LPs."}
+        "spearman_r": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Paper's headline metric \u2014 Spearman rank correlation between predicted and human z-scores (Table 3)."
+        },
+        "pearson_r": {
+          "higher_is_better": true,
+          "coefficient": 0.5,
+          "description": "Pearson linear correlation \u2014 measures how well predicted scores track human scores in raw value space."
+        },
+        "spearman_std": {
+          "higher_is_better": false,
+          "coefficient": 0.3,
+          "description": "Standard deviation of the 11 per-language-pair Spearman values - lower means the metric works evenly across language pairs (the paper's low-resource robustness claim). A failed run gets 1.0."
+        }
       },
       "results": {
-        "bleu":         {"type": "baseline",  "spearman_r": 0.387, "pearson_r": 0.334},
-        "chrf++":       {"type": "baseline",  "spearman_r": 0.498, "pearson_r": 0.516},
-        "comet22":      {"type": "baseline",  "spearman_r": 0.366, "pearson_r": 0.405},
-        "africomet_stl": {"type": "baseline",  "spearman_r": 0.500, "pearson_r": 0.545},
-        "africomet_mtl": {"type": "baseline",  "spearman_r": 0.550, "pearson_r": 0.597},
-        "ssa_comet_stl": {"type": "proposed",  "spearman_r": 0.586, "pearson_r": 0.640},
-        "ssa_comet_mtl": {"type": "proposed",  "spearman_r": 0.639, "pearson_r": 0.700},
-        "ssa_comet_qe":  {"type": "proposed",  "spearman_r": 0.547, "pearson_r": 0.602}
+        "bleu": {
+          "type": "baseline",
+          "spearman_r": 0.387,
+          "pearson_r": 0.334
+        },
+        "chrf++": {
+          "type": "baseline",
+          "spearman_r": 0.498,
+          "pearson_r": 0.516
+        },
+        "comet22": {
+          "type": "baseline",
+          "spearman_r": 0.366,
+          "pearson_r": 0.405
+        },
+        "africomet_stl": {
+          "type": "baseline",
+          "spearman_r": 0.5,
+          "pearson_r": 0.545
+        },
+        "africomet_mtl": {
+          "type": "baseline",
+          "spearman_r": 0.55,
+          "pearson_r": 0.597
+        },
+        "ssa_comet_stl": {
+          "type": "baseline",
+          "spearman_r": 0.586,
+          "pearson_r": 0.64
+        },
+        "ssa_comet_mtl": {
+          "type": "proposed",
+          "spearman_r": 0.639,
+          "pearson_r": 0.7
+        },
+        "ssa_comet_mtl_76l": {
+          "type": "baseline",
+          "spearman_r": 0.638
+        },
+        "ssa_comet_mtl_114l": {
+          "type": "baseline",
+          "spearman_r": 0.639
+        }
       },
       "per_lp": {
-        "eng-amh":  {"bleu": 0.352, "chrf++": 0.441, "africomet_mtl": 0.604, "ssa_comet_mtl": 0.615},
-        "eng-hau":  {"bleu": 0.312, "chrf++": 0.402, "africomet_mtl": 0.476, "ssa_comet_mtl": 0.502},
-        "eng-kik":  {"bleu": 0.505, "chrf++": 0.599, "africomet_mtl": 0.693, "ssa_comet_mtl": 0.764},
-        "eng-kin":  {"bleu": 0.392, "chrf++": 0.459, "africomet_mtl": 0.532, "ssa_comet_mtl": 0.584},
-        "eng-luo":  {"bleu": 0.465, "chrf++": 0.612, "africomet_mtl": 0.693, "ssa_comet_mtl": 0.773},
-        "eng-twi":  {"bleu": 0.364, "chrf++": 0.502, "africomet_mtl": 0.596, "ssa_comet_mtl": 0.687},
-        "eng-yor":  {"bleu": 0.382, "chrf++": 0.436, "africomet_mtl": 0.476, "ssa_comet_mtl": 0.604},
-        "fra-ewe":  {"bleu": 0.311, "chrf++": 0.426, "africomet_mtl": 0.550, "ssa_comet_mtl": 0.618},
-        "fra-wol":  {"bleu": 0.476, "chrf++": 0.572, "africomet_mtl": 0.518, "ssa_comet_mtl": 0.724},
-        "por-vmw":  {"bleu": 0.181, "chrf++": 0.414, "africomet_mtl": 0.237, "ssa_comet_mtl": 0.454},
-        "por-nya":  {"bleu": 0.518, "chrf++": 0.613, "africomet_mtl": 0.677, "ssa_comet_mtl": 0.704}
+        "eng-amh": {
+          "bleu": 0.352,
+          "chrf++": 0.441,
+          "africomet_mtl": 0.604,
+          "ssa_comet_mtl": 0.615
+        },
+        "eng-hau": {
+          "bleu": 0.312,
+          "chrf++": 0.402,
+          "africomet_mtl": 0.476,
+          "ssa_comet_mtl": 0.502
+        },
+        "eng-kik": {
+          "bleu": 0.505,
+          "chrf++": 0.599,
+          "africomet_mtl": 0.693,
+          "ssa_comet_mtl": 0.764
+        },
+        "eng-kin": {
+          "bleu": 0.392,
+          "chrf++": 0.459,
+          "africomet_mtl": 0.532,
+          "ssa_comet_mtl": 0.584
+        },
+        "eng-luo": {
+          "bleu": 0.465,
+          "chrf++": 0.612,
+          "africomet_mtl": 0.693,
+          "ssa_comet_mtl": 0.773
+        },
+        "eng-twi": {
+          "bleu": 0.364,
+          "chrf++": 0.502,
+          "africomet_mtl": 0.596,
+          "ssa_comet_mtl": 0.687
+        },
+        "eng-yor": {
+          "bleu": 0.382,
+          "chrf++": 0.436,
+          "africomet_mtl": 0.476,
+          "ssa_comet_mtl": 0.604
+        },
+        "fra-ewe": {
+          "bleu": 0.311,
+          "chrf++": 0.426,
+          "africomet_mtl": 0.55,
+          "ssa_comet_mtl": 0.618
+        },
+        "fra-wol": {
+          "bleu": 0.476,
+          "chrf++": 0.572,
+          "africomet_mtl": 0.518,
+          "ssa_comet_mtl": 0.724
+        },
+        "por-vmw": {
+          "bleu": 0.181,
+          "chrf++": 0.414,
+          "africomet_mtl": 0.237,
+          "ssa_comet_mtl": 0.454
+        },
+        "por-nya": {
+          "bleu": 0.518,
+          "chrf++": 0.613,
+          "africomet_mtl": 0.677,
+          "ssa_comet_mtl": 0.704
+        }
+      },
+      "_notes": {
+        "ssa_comet_mtl": "Paper Table 3 SSA-COMET-MTL (AfroXLMR-114L encoder). In the gym this row is the released checkpoint chosen as reference (see HARDENING.md).",
+        "ssa_comet_mtl_76l": "Paper Table 7, SSA-COMET-MTL on AfroXLMR-76L, w/o excluded languages (Spearman only).",
+        "ssa_comet_mtl_114l": "Paper Table 7, SSA-COMET-MTL on AfroXLMR-114L, w/o excluded languages (= Table 3).",
+        "ssa_comet_stl": "Paper Table 3 SSA-COMET-STL (single-task, reference-based).",
+        "scale": "Same test split and protocol as the paper; training in this gym has no WMT non-African data (paper Table 6 'w/o WMT' setting)."
       }
     },
     "ssa_mte_qe": {
-      "description": "QE: Reference-free Spearman correlation on SSA-MTE (Table 4)",
-      "weight": 0.3,
+      "description": "QE (reference-free): same correlations when the metric sees only source and translation (paper Table 4), on the same 12,769 test rows.",
+      "weight": 0.4,
       "primary_metric": "spearman_r",
       "metrics": {
-        "spearman_r": {"higher_is_better": true, "coefficient": 1.0, "description": "Spearman rank correlation between predicted and human z-scores (Table 4)."},
-        "pearson_r": {"higher_is_better": true, "coefficient": 0.5, "description": "Pearson linear correlation for reference-free QE evaluation."}
+        "spearman_r": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Spearman rank correlation between predicted and human z-scores (Table 4)."
+        },
+        "pearson_r": {
+          "higher_is_better": true,
+          "coefficient": 0.5,
+          "description": "Pearson linear correlation for reference-free QE evaluation."
+        }
       },
       "results": {
-        "africomet_mtl_qe": {"type": "baseline",  "spearman_r": 0.490, "pearson_r": 0.542},
-        "ssa_comet_qe":    {"type": "proposed",  "spearman_r": 0.547, "pearson_r": 0.602},
-        "ssa_comet_mtl_qe": {"type": "proposed",  "spearman_r": 0.595, "pearson_r": 0.659}
-      }
-    },
-    "ssa_mte_ablation_wmt": {
-      "description": "Ablation: Impact of WMT data. SSA-COMET trained with/without WMT Non-African data (Table 6)",
-      "weight": 0.2,
-      "primary_metric": "spearman_r",
-      "metrics": {
-        "spearman_r": {"higher_is_better": true, "coefficient": 1.0, "description": "Spearman correlation measuring contribution of WMT Non-African data (Table 6)."}
+        "ssa_comet_mtl": {
+          "type": "proposed",
+          "spearman_r": 0.595,
+          "pearson_r": 0.659
+        },
+        "ssa_comet_qe": {
+          "type": "baseline",
+          "spearman_r": 0.547,
+          "pearson_r": 0.602
+        },
+        "africomet_mtl": {
+          "type": "baseline",
+          "spearman_r": 0.49,
+          "pearson_r": 0.542
+        }
       },
-      "results": {
-        "ssa_comet_stl_no_wmt": {"type": "proposed", "spearman_r": 0.577},
-        "ssa_comet_stl_wmt":    {"type": "proposed", "spearman_r": 0.586},
-        "ssa_comet_mtl_no_wmt": {"type": "proposed", "spearman_r": 0.609},
-        "ssa_comet_mtl_wmt":    {"type": "proposed", "spearman_r": 0.639}
+      "_notes": {
+        "ssa_comet_mtl": "Paper Table 4 'SSA-COMET-MTL' column: the unified MTL model with the reference input dropped at inference.",
+        "ssa_comet_qe": "Paper Table 4 SSA-COMET-QE: dedicated reference-free model.",
+        "africomet_mtl": "Paper Table 4 AfriCOMETv1.1-MTL in QE mode (not run in this gym)."
       }
     }
-  }
+  },
+  "_paper_only": {
+    "ssa_mte_ablation_wmt": {
+      "description": "Ablation: Impact of WMT data. SSA-COMET trained with/without WMT Non-African data (Table 6)",
+      "note": "Not scored by the gym: it needs retraining with and without the WMT non-African DA data, which this gym does not ship. Kept for reference only.",
+      "results": {
+        "ssa_comet_stl_no_wmt": {
+          "type": "proposed",
+          "spearman_r": 0.577
+        },
+        "ssa_comet_stl_wmt": {
+          "type": "proposed",
+          "spearman_r": 0.586
+        },
+        "ssa_comet_mtl_no_wmt": {
+          "type": "proposed",
+          "spearman_r": 0.609
+        },
+        "ssa_comet_mtl_wmt": {
+          "type": "proposed",
+          "spearman_r": 0.639
+        }
+      }
+    }
+  },
+  "_note": "Scored experiments: ssa_mte_mte (weight 0.6) and ssa_mte_qe (weight 0.4). Every method is scored in both; a method that fails an experiment gets spearman_r = pearson_r = -1 and spearman_std = 1 there."
 }

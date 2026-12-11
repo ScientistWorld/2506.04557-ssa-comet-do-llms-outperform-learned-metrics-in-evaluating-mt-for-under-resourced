@@ -1,0 +1,22 @@
+{
+  "description": "SSA-MTE test split, 11 language pairs (paper Tables 3/4).",
+  "source": "https://huggingface.co/datasets/McGill-NLP/SSA-MTE (test/)",
+  "lps": {
+    "eng-amh": 1166,
+    "eng-hau": 1192,
+    "eng-kik": 1172,
+    "eng-kin": 1210,
+    "eng-luo": 1199,
+    "eng-twi": 1200,
+    "eng-yor": 1206,
+    "fra-ewe": 1077,
+    "fra-wol": 1175,
+    "por-vmw": 930,
+    "por-nya": 1242
+  },
+  "total": 12769,
+  "sha256": {
+    "inputs.jsonl.gz": "f81f3c605e0af9aae4c34e994e070bdb4f26462f8e9bc26e36b17bdc2e44d085",
+    "labels.jsonl.gz": "0049ce3f1e45906fc8772af21b0d265a66504cc761d498a89bdbb582f1e8568d"
+  }
+}

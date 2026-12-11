@@ -221,3 +221,16 @@ wheels/
 python_wheels/
 *.bundle
 *.bundle.lock
+
+# Hidden-test data and frozen paper-model predictions are small and tracked
+!eval/test/data/*.gz
+!eval/test/frozen/*.gz
+!eval/train/frozen/*.gz
+# Hardening job scratch (test inputs, trained variant checkpoints, raw per-row scores)
+redteam/hardening/frozen_raw/
+redteam/hardening/_ckpt/
+redteam/hardening/preds/
+redteam/hardening/state/
+# Never re-add per-row test predictions with human scores
+scoring/predictions/
+scoring/intermediate/
