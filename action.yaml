@@ -1,8 +1,4 @@
-# Once you set action to 'submit' or 'done', STOP immediately.
-# Do NOT sleep, poll, or wait for jobs. The system reads this file
-# only after your turn ends.
-action: pending
-gpus: 0
+action: submit
+gpus: 2
 test: false
-milestone: core_claim
-notes: ""
+notes: "Red-team audit: train 8 COMET-MTL variant/shortcut checkpoints (2 GPU streams), then 13 sequential hidden-test runs (reference x3, honest batch + train eval, checkpoint shortcuts, data/score-file shortcuts). Resumable via redteam/logs/*.done."
