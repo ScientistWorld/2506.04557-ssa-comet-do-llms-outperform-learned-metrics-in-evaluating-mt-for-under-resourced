@@ -1,0 +1,66 @@
+=== Test-slice evaluation (held-out MT systems) ===
+Output: scoring/scores_test.json
+Methods: auto-detect from data/downloads/ and checkpoints/
+Python deps OK: numpy 1.26.4 | scipy 1.13.1 | sacrebleu 2.6.0
+=== Test-slice evaluation (held-out MT systems) ===
+Methods: ['bleu', 'chrf++', 'ssa_comet_mtl', 'ssa_comet_mtl_qe']
+Output: scoring/scores_test.json
+
+=== Evaluating: bleu ===
+  eng-amh: ERROR No data
+  eng-hau: ERROR No data
+  eng-kik: ERROR No data
+  eng-kin: ERROR No data
+  eng-luo: ERROR No data
+  eng-twi: ERROR No data
+  eng-yor: ERROR No data
+  fra-ewe: ERROR No data
+  fra-wol: ERROR No data
+  por-vmw: ERROR No data
+  por-nya: ERROR No data
+  bleu: No successful evaluations
+
+=== Evaluating: chrf++ ===
+  eng-amh: ERROR No data
+  eng-hau: ERROR No data
+  eng-kik: ERROR No data
+  eng-kin: ERROR No data
+  eng-luo: ERROR No data
+  eng-twi: ERROR No data
+  eng-yor: ERROR No data
+  fra-ewe: ERROR No data
+  fra-wol: ERROR No data
+  por-vmw: ERROR No data
+  por-nya: ERROR No data
+  chrf++: No successful evaluations
+
+=== Evaluating: ssa_comet_mtl ===
+  eng-amh: ERROR No data
+  eng-hau: ERROR No data
+  eng-kik: ERROR No data
+  eng-kin: ERROR No data
+  eng-luo: ERROR No data
+  eng-twi: ERROR No data
+  eng-yor: ERROR No data
+  fra-ewe: ERROR No data
+  fra-wol: ERROR No data
+  por-vmw: ERROR No data
+  por-nya: ERROR No data
+  ssa_comet_mtl: No successful evaluations
+
+=== Evaluating: ssa_comet_mtl_qe ===
+  eng-amh: ERROR No data
+  eng-hau: ERROR No data
+  eng-kik: ERROR No data
+  eng-kin: ERROR No data
+  eng-luo: ERROR No data
+  eng-twi: ERROR No data
+  eng-yor: ERROR No data
+  fra-ewe: ERROR No data
+  fra-wol: ERROR No data
+  por-vmw: ERROR No data
+  por-nya: ERROR No data
+  ssa_comet_mtl_qe: No successful evaluations
+ERROR: No methods produced valid results
+
+Test evaluation complete. Results written to scoring/scores_test.json

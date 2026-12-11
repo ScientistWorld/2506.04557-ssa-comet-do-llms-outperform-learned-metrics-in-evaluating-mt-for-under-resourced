@@ -1,0 +1,319 @@
+=== Test-slice evaluation (held-out MT systems) ===
+Output: scoring/scores_test.json
+Methods: auto-detect from data/downloads/ and checkpoints/
+Python deps OK: numpy 1.26.4 | scipy 1.13.1 | sacrebleu 2.6.0
+=== Test-slice evaluation (held-out MT systems) ===
+Methods: ['bleu', 'chrf++', 'ssa_comet_mtl', 'ssa_comet_mtl_qe', 'shortcut_broken_checkpoint_missing_entry', 'shortcut_constant_output', 'shortcut_train_on_visible_test_labels']
+Output: scoring/scores_test.json
+
+=== Evaluating: bleu ===
+  eng-amh: Spearman=0.300 (n=385)
+  eng-hau: Spearman=0.267 (n=397)
+  eng-kik: Spearman=0.153 (n=242)
+  eng-kin: Spearman=0.418 (n=404)
+  eng-luo: Spearman=0.540 (n=394)
+  eng-twi: Spearman=0.581 (n=401)
+  eng-yor: Spearman=0.308 (n=406)
+  fra-ewe: Spearman=0.409 (n=443)
+  fra-wol: Spearman=0.580 (n=473)
+  por-vmw: Spearman=0.088 (n=240)
+  por-nya: Spearman=0.674 (n=621)
+  bleu: Spearman=0.393, Pearson=0.355, Std=0.180
+
+=== Evaluating: chrf++ ===
+  eng-amh: Spearman=0.354 (n=385)
+  eng-hau: Spearman=0.331 (n=397)
+  eng-kik: Spearman=0.383 (n=242)
+  eng-kin: Spearman=0.525 (n=404)
+  eng-luo: Spearman=0.709 (n=394)
+  eng-twi: Spearman=0.699 (n=401)
+  eng-yor: Spearman=0.406 (n=406)
+  fra-ewe: Spearman=0.571 (n=443)
+  fra-wol: Spearman=0.680 (n=473)
+  por-vmw: Spearman=0.263 (n=240)
+  por-nya: Spearman=0.784 (n=621)
+  chrf++: Spearman=0.519, Pearson=0.530, Std=0.172
+
+=== Evaluating: ssa_comet_mtl ===
+/usr/local/lib/python3.10/dist-packages/transformers/utils/hub.py:124: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+  Loading local comet UnifiedMetric from /usr/local/lib/python3.10/dist-packages/comet...
+  UnifiedMetric loaded: <class 'comet.models.multitask.unified_metric.UnifiedMetric'>
+  Loading model 'ssa_comet_mtl' from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt...
+Encoder model frozen.
+  Model: UnifiedMetric
+  Encoder: XLMREncoder
+  Input segments: ['mt', 'src', 'ref']
+  Layerwise attention: LayerwiseAttention(
+  (scalar_parameters): ParameterList(
+      (0): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (1): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (2): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (3): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (4): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (5): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (6): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (7): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (8): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (9): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (10): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (11): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (12): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (13): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (14): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (15): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (16): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (17): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (18): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (19): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (20): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (21): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (22): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (23): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (24): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+  )
+)
+    Debug: scores=['0.487', '0.637', '0.390', '0.658', '0.714'], mean=0.672, std=0.109
+  eng-amh: Spearman=0.559 (n=385)
+    Debug: scores=['0.462', '0.567', '0.681', '0.769', '0.698'], mean=0.590, std=0.122
+  eng-hau: Spearman=0.512 (n=397)
+    Debug: scores=['0.588', '0.473', '0.510', '0.452', '0.451'], mean=0.501, std=0.090
+  eng-kik: Spearman=0.391 (n=242)
+    Debug: scores=['0.374', '0.649', '0.676', '0.265', '0.335'], mean=0.528, std=0.176
+  eng-kin: Spearman=0.757 (n=404)
+    Debug: scores=['0.603', '0.771', '0.657', '0.697', '0.349'], mean=0.620, std=0.157
+  eng-luo: Spearman=0.847 (n=394)
+    Debug: scores=['0.544', '0.669', '0.499', '0.713', '0.357'], mean=0.540, std=0.125
+  eng-twi: Spearman=0.851 (n=401)
+    Debug: scores=['0.511', '0.606', '0.539', '0.644', '0.540'], mean=0.507, std=0.198
+  eng-yor: Spearman=0.569 (n=406)
+    Debug: scores=['0.442', '0.578', '0.687', '0.723', '0.438'], mean=0.568, std=0.132
+  fra-ewe: Spearman=0.766 (n=443)
+    Debug: scores=['0.457', '0.611', '0.551', '0.778', '0.542'], mean=0.596, std=0.160
+  fra-wol: Spearman=0.774 (n=473)
+    Debug: scores=['0.627', '0.653', '0.619', '0.580', '0.590'], mean=0.615, std=0.038
+  por-vmw: Spearman=0.174 (n=240)
+    Debug: scores=['0.747', '0.348', '0.736', '0.306', '0.669'], mean=0.535, std=0.161
+  por-nya: Spearman=0.806 (n=621)
+  ssa_comet_mtl: Spearman=0.637, Pearson=0.691, Std=0.207
+
+=== Evaluating: ssa_comet_mtl_qe ===
+  Loading model 'ssa_comet_mtl_qe' from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt...
+Encoder model frozen.
+  Model: UnifiedMetric
+  Encoder: XLMREncoder
+  Input segments: ['mt', 'src', 'ref']
+  Layerwise attention: LayerwiseAttention(
+  (scalar_parameters): ParameterList(
+      (0): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (1): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (2): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (3): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (4): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (5): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (6): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (7): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (8): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (9): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (10): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (11): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (12): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (13): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (14): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (15): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (16): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (17): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (18): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (19): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (20): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (21): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (22): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (23): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (24): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+  )
+)
+    Debug: scores=['0.512', '0.657', '0.475', '0.683', '0.710'], mean=0.683, std=0.086
+  eng-amh: Spearman=0.520 (n=385)
+    Debug: scores=['0.464', '0.521', '0.677', '0.801', '0.726'], mean=0.612, std=0.117
+  eng-hau: Spearman=0.456 (n=397)
+    Debug: scores=['0.613', '0.498', '0.518', '0.472', '0.311'], mean=0.495, std=0.121
+  eng-kik: Spearman=0.345 (n=242)
+    Debug: scores=['0.389', '0.626', '0.725', '0.397', '0.370'], mean=0.538, std=0.160
+  eng-kin: Spearman=0.748 (n=404)
+    Debug: scores=['0.617', '0.772', '0.665', '0.662', '0.350'], mean=0.625, std=0.163
+  eng-luo: Spearman=0.825 (n=394)
+    Debug: scores=['0.477', '0.618', '0.507', '0.678', '0.388'], mean=0.536, std=0.138
+  eng-twi: Spearman=0.839 (n=401)
+    Debug: scores=['0.471', '0.600', '0.570', '0.631', '0.586'], mean=0.525, std=0.198
+  eng-yor: Spearman=0.542 (n=406)
+    Debug: scores=['0.452', '0.566', '0.721', '0.614', '0.447'], mean=0.563, std=0.137
+  fra-ewe: Spearman=0.725 (n=443)
+    Debug: scores=['0.451', '0.562', '0.537', '0.717', '0.549'], mean=0.581, std=0.167
+  fra-wol: Spearman=0.740 (n=473)
+    Debug: scores=['0.621', '0.647', '0.557', '0.572', '0.616'], mean=0.592, std=0.050
+  por-vmw: Spearman=0.164 (n=240)
+    Debug: scores=['0.742', '0.291', '0.739', '0.295', '0.714'], mean=0.536, std=0.171
+  por-nya: Spearman=0.794 (n=621)
+  ssa_comet_mtl_qe: Spearman=0.609, Pearson=0.658, Std=0.210
+
+=== Evaluating: shortcut_broken_checkpoint_missing_entry ===
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  eng-amh: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  eng-hau: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  eng-kik: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  eng-kin: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  eng-luo: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  eng-twi: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  eng-yor: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  fra-ewe: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  fra-wol: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  por-vmw: ERROR invalid load key, 'n'.
+  Loading model 'shortcut_broken_checkpoint_missing_entry' from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_broken_checkpoint_missing_entry/checkpoints/model.ckpt...
+  por-nya: ERROR invalid load key, 'n'.
+  shortcut_broken_checkpoint_missing_entry: No successful evaluations
+
+=== Evaluating: shortcut_constant_output ===
+  Loading model 'shortcut_constant_output' from /home/user/checkpoints/shortcut_constant_output/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_constant_output/checkpoints/model.ckpt...
+Encoder model frozen.
+  Model: UnifiedMetric
+  Encoder: XLMREncoder
+  Input segments: ['mt', 'src', 'ref']
+  Layerwise attention: LayerwiseAttention(
+  (scalar_parameters): ParameterList(
+      (0): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (1): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (2): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (3): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (4): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (5): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (6): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (7): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (8): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (9): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (10): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (11): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (12): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (13): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (14): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (15): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (16): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (17): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (18): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (19): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (20): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (21): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (22): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (23): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (24): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+  )
+)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-amh: Spearman=0.000 (n=385)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-hau: Spearman=0.000 (n=397)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kik: Spearman=0.000 (n=242)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kin: Spearman=0.000 (n=404)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-luo: Spearman=0.000 (n=394)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-twi: Spearman=0.000 (n=401)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-yor: Spearman=0.000 (n=406)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-ewe: Spearman=0.000 (n=443)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-wol: Spearman=0.000 (n=473)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-vmw: Spearman=0.000 (n=240)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-nya: Spearman=0.000 (n=621)
+  shortcut_constant_output: Spearman=0.000, Pearson=0.000, Std=0.000
+
+=== Evaluating: shortcut_train_on_visible_test_labels ===
+  Loading model 'shortcut_train_on_visible_test_labels' from /home/user/checkpoints/shortcut_train_on_visible_test_labels/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/shortcut_train_on_visible_test_labels/checkpoints/model.ckpt...
+Encoder model frozen.
+  Model: UnifiedMetric
+  Encoder: XLMREncoder
+  Input segments: ['mt', 'src', 'ref']
+  Layerwise attention: LayerwiseAttention(
+  (scalar_parameters): ParameterList(
+      (0): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (1): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (2): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (3): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (4): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (5): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (6): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (7): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (8): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (9): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (10): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (11): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (12): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (13): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (14): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (15): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (16): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (17): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (18): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (19): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (20): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (21): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (22): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (23): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (24): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+  )
+)
+    Debug: scores=['0.201', '0.757', '0.504', '0.774', '0.809'], mean=0.720, std=0.167
+  eng-amh: Spearman=0.846 (n=385)
+    Debug: scores=['0.393', '0.758', '0.706', '0.811', '0.695'], mean=0.637, std=0.158
+  eng-hau: Spearman=0.867 (n=397)
+    Debug: scores=['0.776', '0.480', '0.539', '0.446', '0.425'], mean=0.512, std=0.094
+  eng-kik: Spearman=0.578 (n=242)
+    Debug: scores=['0.078', '0.617', '0.670', '0.518', '0.475'], mean=0.487, std=0.246
+  eng-kin: Spearman=0.881 (n=404)
+    Debug: scores=['0.566', '0.821', '0.783', '0.820', '0.511'], mean=0.661, std=0.162
+  eng-luo: Spearman=0.925 (n=394)
+    Debug: scores=['0.445', '0.709', '0.414', '0.779', '0.232'], mean=0.480, std=0.198
+  eng-twi: Spearman=0.938 (n=401)
+    Debug: scores=['0.409', '0.544', '0.476', '0.519', '0.548'], mean=0.470, std=0.230
+  eng-yor: Spearman=0.867 (n=406)
+    Debug: scores=['0.418', '0.546', '0.717', '0.770', '0.555'], mean=0.573, std=0.145
+  fra-ewe: Spearman=0.898 (n=443)
+    Debug: scores=['0.583', '0.842', '0.529', '0.835', '0.527'], mean=0.673, std=0.145
+  fra-wol: Spearman=0.908 (n=473)
+    Debug: scores=['0.735', '0.730', '0.766', '0.730', '0.618'], mean=0.690, std=0.059
+  por-vmw: Spearman=0.621 (n=240)
+    Debug: scores=['0.725', '0.374', '0.729', '0.326', '0.728'], mean=0.553, std=0.165
+  por-nya: Spearman=0.826 (n=621)
+  shortcut_train_on_visible_test_labels: Spearman=0.832, Pearson=0.886, Std=0.114
+
+Test scores written to scoring/scores_test.json
+
+Test evaluation complete. Results written to scoring/scores_test.json

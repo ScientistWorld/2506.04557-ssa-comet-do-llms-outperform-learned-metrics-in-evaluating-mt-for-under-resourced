@@ -1,0 +1,1 @@
+/home/user/redteam/batch_runs/ckpt_shortcuts

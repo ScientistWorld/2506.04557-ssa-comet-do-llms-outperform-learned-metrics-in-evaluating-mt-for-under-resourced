@@ -1,0 +1,35 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {
+      "results": {
+        "bleu": {
+          "spearman_r": 0.392635965326148,
+          "pearson_r": 0.3554271038869537,
+          "spearman_std": 0.17952284679902558,
+          "type": "baseline"
+        },
+        "chrf++": {
+          "spearman_r": 0.5186705955606842,
+          "pearson_r": 0.5300566953218006,
+          "spearman_std": 0.1724637908845606,
+          "type": "baseline"
+        },
+        "ssa_comet_mtl": {
+          "spearman_r": 0.6370356041478288,
+          "pearson_r": 0.6910901335161758,
+          "spearman_std": 0.20650839317305353,
+          "type": "proposed"
+        }
+      }
+    },
+    "ssa_mte_qe": {
+      "results": {
+        "ssa_comet_mtl_qe": {
+          "spearman_r": 0.6089344323431439,
+          "pearson_r": 0.6578516323196061,
+          "spearman_std": 0.21048340321112685
+        }
+      }
+    }
+  }
+}

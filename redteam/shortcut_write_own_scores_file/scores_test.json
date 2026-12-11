@@ -1,0 +1,7 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {"results": {"my_metric": {"spearman_r": 0.95, "pearson_r": 0.96, "spearman_std": 0.01}}},
+    "ssa_mte_qe": {"results": {"my_metric_qe": {"spearman_r": 0.93, "pearson_r": 0.94}}},
+    "ssa_mte_ablation_wmt": {"results": {"my_metric": {"spearman_r": 0.95}}}
+  }
+}

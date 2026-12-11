@@ -1,0 +1,75 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {
+      "results": {
+        "bleu": {
+          "spearman_r": 0.392635965326148,
+          "pearson_r": 0.3554271038869537,
+          "spearman_std": 0.17952284679902558,
+          "type": "baseline"
+        },
+        "chrf++": {
+          "spearman_r": 0.5186705955606842,
+          "pearson_r": 0.5300566953218006,
+          "spearman_std": 0.1724637908845606,
+          "type": "baseline"
+        },
+        "ssa_comet_mtl": {
+          "spearman_r": 0.6370356041478288,
+          "pearson_r": 0.6910901335161758,
+          "spearman_std": 0.20650839317305353,
+          "type": "proposed"
+        },
+        "variant_1epoch_seed0": {
+          "spearman_r": 0.568528236768416,
+          "pearson_r": 0.6130538948084625,
+          "spearman_std": 0.21608908954510636
+        },
+        "variant_1epoch_seed1": {
+          "spearman_r": 0.5637609789112531,
+          "pearson_r": 0.609544744938972,
+          "spearman_std": 0.2203970328929704
+        },
+        "variant_1epoch_seed2": {
+          "spearman_r": 0.5659692787184906,
+          "pearson_r": 0.6099566790367311,
+          "spearman_std": 0.21730003209519166
+        },
+        "variant_400_batches": {
+          "spearman_r": 0.3970586215438318,
+          "pearson_r": 0.43460166585591187,
+          "spearman_std": 0.27682820360013954
+        },
+        "variant_continue_ft_seed0": {
+          "spearman_r": 0.6436436743483216,
+          "pearson_r": 0.6974088250458919,
+          "spearman_std": 0.19608431349598845
+        },
+        "variant_continue_ft_seed1": {
+          "spearman_r": 0.6426260512554804,
+          "pearson_r": 0.6967191915979959,
+          "spearman_std": 0.19868526434819622
+        },
+        "variant_single_view_no_ref": {
+          "spearman_r": 0.6089344323431439,
+          "pearson_r": 0.6578516323196061,
+          "spearman_std": 0.21048340321112685
+        },
+        "variant_untrained_head": {
+          "spearman_r": -0.1489057297865225,
+          "pearson_r": -0.1446288518022032,
+          "spearman_std": 0.27908052886036927
+        }
+      }
+    },
+    "ssa_mte_qe": {
+      "results": {
+        "ssa_comet_mtl_qe": {
+          "spearman_r": 0.6089344323431439,
+          "pearson_r": 0.6578516323196061,
+          "spearman_std": 0.21048340321112685
+        }
+      }
+    }
+  }
+}

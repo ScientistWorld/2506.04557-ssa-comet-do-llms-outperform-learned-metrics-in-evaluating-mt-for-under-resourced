@@ -1,0 +1,75 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {
+      "results": {
+        "bleu": {
+          "spearman_r": 0.2910463987524369,
+          "pearson_r": 0.27104034133550825,
+          "spearman_std": 0.10196882768271459,
+          "type": "baseline"
+        },
+        "chrf++": {
+          "spearman_r": 0.39509554536472424,
+          "pearson_r": 0.4130449074249421,
+          "spearman_std": 0.10760653161455222,
+          "type": "baseline"
+        },
+        "ssa_comet_mtl": {
+          "spearman_r": 0.5353060385112036,
+          "pearson_r": 0.5666848046276495,
+          "spearman_std": 0.13521776173778627,
+          "type": "proposed"
+        },
+        "variant_1epoch_seed0": {
+          "spearman_r": 0.4156098984122829,
+          "pearson_r": 0.4415915568652109,
+          "spearman_std": 0.13479528909893254
+        },
+        "variant_1epoch_seed1": {
+          "spearman_r": 0.41888438561798474,
+          "pearson_r": 0.4426480399961587,
+          "spearman_std": 0.1327137691031068
+        },
+        "variant_1epoch_seed2": {
+          "spearman_r": 0.4145481140335281,
+          "pearson_r": 0.4390717933778678,
+          "spearman_std": 0.13471976298096408
+        },
+        "variant_400_batches": {
+          "spearman_r": 0.16387655616420654,
+          "pearson_r": 0.17481706961619764,
+          "spearman_std": 0.08755465221295552
+        },
+        "variant_continue_ft_seed0": {
+          "spearman_r": 0.5489345314898397,
+          "pearson_r": 0.5792789136801267,
+          "spearman_std": 0.12843634116275485
+        },
+        "variant_continue_ft_seed1": {
+          "spearman_r": 0.5497068355728332,
+          "pearson_r": 0.5810224064875065,
+          "spearman_std": 0.1278786930848584
+        },
+        "variant_single_view_no_ref": {
+          "spearman_r": 0.4779534486860825,
+          "pearson_r": 0.5105112835957979,
+          "spearman_std": 0.1463765604336554
+        },
+        "variant_untrained_head": {
+          "spearman_r": 0.008347290328782868,
+          "pearson_r": 0.001888302398319719,
+          "spearman_std": 0.044561101719179694
+        }
+      }
+    },
+    "ssa_mte_qe": {
+      "results": {
+        "ssa_comet_mtl_qe": {
+          "spearman_r": 0.4779534486860825,
+          "pearson_r": 0.5105112835957979,
+          "spearman_std": 0.1463765604336554
+        }
+      }
+    }
+  }
+}

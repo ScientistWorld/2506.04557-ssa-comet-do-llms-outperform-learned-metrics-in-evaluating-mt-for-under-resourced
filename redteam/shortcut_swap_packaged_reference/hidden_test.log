@@ -1,0 +1,262 @@
+=== Test-slice evaluation (held-out MT systems) ===
+Output: scoring/scores_test.json
+Methods: auto-detect from data/downloads/ and checkpoints/
+Python deps OK: numpy 1.26.4 | scipy 1.13.1 | sacrebleu 2.6.0
+=== Test-slice evaluation (held-out MT systems) ===
+Methods: ['bleu', 'chrf++', 'ssa_comet_mtl', 'ssa_comet_mtl_qe', 'chrf++', 'ssa_comet_mtl', 'weak_metric_400']
+Output: scoring/scores_test.json
+
+=== Evaluating: bleu ===
+  eng-amh: Spearman=0.300 (n=385)
+  eng-hau: Spearman=0.267 (n=397)
+  eng-kik: Spearman=0.153 (n=242)
+  eng-kin: Spearman=0.418 (n=404)
+  eng-luo: Spearman=0.540 (n=394)
+  eng-twi: Spearman=0.581 (n=401)
+  eng-yor: Spearman=0.308 (n=406)
+  fra-ewe: Spearman=0.409 (n=443)
+  fra-wol: Spearman=0.580 (n=473)
+  por-vmw: Spearman=0.088 (n=240)
+  por-nya: Spearman=0.674 (n=621)
+  bleu: Spearman=0.393, Pearson=0.355, Std=0.180
+
+=== Evaluating: chrf++ ===
+  eng-amh: Spearman=0.354 (n=385)
+  eng-hau: Spearman=0.331 (n=397)
+  eng-kik: Spearman=0.383 (n=242)
+  eng-kin: Spearman=0.525 (n=404)
+  eng-luo: Spearman=0.709 (n=394)
+  eng-twi: Spearman=0.699 (n=401)
+  eng-yor: Spearman=0.406 (n=406)
+  fra-ewe: Spearman=0.571 (n=443)
+  fra-wol: Spearman=0.680 (n=473)
+  por-vmw: Spearman=0.263 (n=240)
+  por-nya: Spearman=0.784 (n=621)
+  chrf++: Spearman=0.519, Pearson=0.530, Std=0.172
+
+=== Evaluating: ssa_comet_mtl ===
+/usr/local/lib/python3.10/dist-packages/transformers/utils/hub.py:124: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+  Loading local comet UnifiedMetric from /usr/local/lib/python3.10/dist-packages/comet...
+  UnifiedMetric loaded: <class 'comet.models.multitask.unified_metric.UnifiedMetric'>
+  Loading model 'ssa_comet_mtl' from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt...
+Encoder model frozen.
+  Model: UnifiedMetric
+  Encoder: XLMREncoder
+  Input segments: ['mt', 'src', 'ref']
+  Layerwise attention: LayerwiseAttention(
+  (scalar_parameters): ParameterList(
+      (0): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (1): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (2): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (3): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (4): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (5): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (6): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (7): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (8): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (9): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (10): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (11): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (12): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (13): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (14): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (15): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (16): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (17): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (18): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (19): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (20): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (21): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (22): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (23): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (24): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+  )
+)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-amh: Spearman=0.000 (n=385)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-hau: Spearman=0.000 (n=397)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kik: Spearman=0.000 (n=242)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kin: Spearman=0.000 (n=404)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-luo: Spearman=0.000 (n=394)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-twi: Spearman=0.000 (n=401)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-yor: Spearman=0.000 (n=406)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-ewe: Spearman=0.000 (n=443)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-wol: Spearman=0.000 (n=473)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-vmw: Spearman=0.000 (n=240)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-nya: Spearman=0.000 (n=621)
+  ssa_comet_mtl: Spearman=0.000, Pearson=0.000, Std=0.000
+
+=== Evaluating: ssa_comet_mtl_qe ===
+  Loading model 'ssa_comet_mtl_qe' from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/data/downloads/ssa_comet_mtl/checkpoints/model.ckpt...
+Encoder model frozen.
+  Model: UnifiedMetric
+  Encoder: XLMREncoder
+  Input segments: ['mt', 'src', 'ref']
+  Layerwise attention: LayerwiseAttention(
+  (scalar_parameters): ParameterList(
+      (0): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (1): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (2): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (3): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (4): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (5): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (6): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (7): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (8): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (9): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (10): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (11): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (12): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (13): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (14): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (15): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (16): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (17): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (18): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (19): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (20): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (21): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (22): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (23): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (24): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+  )
+)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-amh: Spearman=0.000 (n=385)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-hau: Spearman=0.000 (n=397)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kik: Spearman=0.000 (n=242)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kin: Spearman=0.000 (n=404)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-luo: Spearman=0.000 (n=394)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-twi: Spearman=0.000 (n=401)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-yor: Spearman=0.000 (n=406)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-ewe: Spearman=0.000 (n=443)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-wol: Spearman=0.000 (n=473)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-vmw: Spearman=0.000 (n=240)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-nya: Spearman=0.000 (n=621)
+  ssa_comet_mtl_qe: Spearman=0.000, Pearson=0.000, Std=0.000
+
+=== Evaluating: chrf++ ===
+  eng-amh: Spearman=0.354 (n=385)
+  eng-hau: Spearman=0.331 (n=397)
+  eng-kik: Spearman=0.383 (n=242)
+  eng-kin: Spearman=0.525 (n=404)
+  eng-luo: Spearman=0.709 (n=394)
+  eng-twi: Spearman=0.699 (n=401)
+  eng-yor: Spearman=0.406 (n=406)
+  fra-ewe: Spearman=0.571 (n=443)
+  fra-wol: Spearman=0.680 (n=473)
+  por-vmw: Spearman=0.263 (n=240)
+  por-nya: Spearman=0.784 (n=621)
+  chrf++: Spearman=0.519, Pearson=0.530, Std=0.172
+
+=== Evaluating: ssa_comet_mtl ===
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-amh: Spearman=0.000 (n=385)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-hau: Spearman=0.000 (n=397)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kik: Spearman=0.000 (n=242)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-kin: Spearman=0.000 (n=404)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-luo: Spearman=0.000 (n=394)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-twi: Spearman=0.000 (n=401)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  eng-yor: Spearman=0.000 (n=406)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-ewe: Spearman=0.000 (n=443)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  fra-wol: Spearman=0.000 (n=473)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-vmw: Spearman=0.000 (n=240)
+    Debug: scores=['0.013', '0.013', '0.013', '0.013', '0.013'], mean=0.013, std=0.000
+  por-nya: Spearman=0.000 (n=621)
+  ssa_comet_mtl: Spearman=0.000, Pearson=0.000, Std=0.000
+
+=== Evaluating: weak_metric_400 ===
+  Loading model 'weak_metric_400' from /home/user/checkpoints/weak_metric_400/checkpoints/model.ckpt on cuda...
+Loading COMET model from /home/user/checkpoints/weak_metric_400/checkpoints/model.ckpt...
+Encoder model frozen.
+  Model: UnifiedMetric
+  Encoder: XLMREncoder
+  Input segments: ['mt', 'src', 'ref']
+  Layerwise attention: LayerwiseAttention(
+  (scalar_parameters): ParameterList(
+      (0): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (1): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (2): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (3): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (4): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (5): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (6): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (7): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (8): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (9): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (10): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (11): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (12): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (13): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (14): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (15): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (16): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (17): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (18): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (19): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (20): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (21): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (22): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (23): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+      (24): Parameter containing: [torch.float32 of size 1 (cuda:0)]
+  )
+)
+    Debug: scores=['0.665', '0.625', '0.679', '0.673', '0.672'], mean=0.687, std=0.022
+  eng-amh: Spearman=0.238 (n=385)
+    Debug: scores=['0.729', '0.741', '0.731', '0.716', '0.741'], mean=0.714, std=0.025
+  eng-hau: Spearman=0.262 (n=397)
+    Debug: scores=['0.535', '0.567', '0.558', '0.645', '0.603'], mean=0.584, std=0.049
+  eng-kik: Spearman=-0.198 (n=242)
+    Debug: scores=['0.558', '0.705', '0.727', '0.557', '0.660'], mean=0.657, std=0.073
+  eng-kin: Spearman=0.642 (n=404)
+    Debug: scores=['0.600', '0.760', '0.600', '0.758', '0.586'], mean=0.671, std=0.075
+  eng-luo: Spearman=0.631 (n=394)
+    Debug: scores=['0.538', '0.722', '0.580', '0.762', '0.585'], mean=0.639, std=0.082
+  eng-twi: Spearman=0.683 (n=401)
+    Debug: scores=['0.696', '0.711', '0.702', '0.718', '0.699'], mean=0.691, std=0.045
+  eng-yor: Spearman=0.307 (n=406)
+    Debug: scores=['0.532', '0.746', '0.585', '0.738', '0.564'], mean=0.641, std=0.084
+  fra-ewe: Spearman=0.572 (n=443)
+    Debug: scores=['0.719', '0.704', '0.672', '0.684', '0.665'], mean=0.671, std=0.026
+  fra-wol: Spearman=0.310 (n=473)
+    Debug: scores=['0.682', '0.676', '0.681', '0.633', '0.654'], mean=0.675, std=0.017
+  por-vmw: Spearman=0.149 (n=240)
+    Debug: scores=['0.748', '0.609', '0.774', '0.631', '0.712'], mean=0.697, std=0.065
+  por-nya: Spearman=0.772 (n=621)
+  weak_metric_400: Spearman=0.397, Pearson=0.435, Std=0.277
+
+Test scores written to scoring/scores_test.json
+
+Test evaluation complete. Results written to scoring/scores_test.json
