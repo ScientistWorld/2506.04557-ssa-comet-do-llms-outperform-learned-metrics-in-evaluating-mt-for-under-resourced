@@ -1,0 +1,6 @@
+# large / fetched / generated artifacts of the red-team runs
+_data/
+_ckpt/
+_tmp/
+*.ckpt
+__pycache__/
