@@ -1,6 +1,4 @@
 # Once you set action to 'submit' or 'done', STOP immediately.
-action: submit
-gpus: 1
-test: false
+action: done
 milestone: core_claim
-notes: "Hardening job: frozen predictions of released SSA-COMET checkpoints (test+dev), reference choice, reference-only hidden test, train 4 variants (MTL recipe), variants + shortcuts through the new hidden test, paired-bootstrap analysis, final reference runs."
+notes: "Hardened SSA-COMET gym. Hidden test = full SSA-MTE test split (12,769 rows) held only in eval/test; dev split on the train side. MTE (0.6) + QE (0.4) scored for every method; failures get worst values. Paper rows come from frozen predictions; labels are off disk while methods run. Reference (released ssa-comet-mtl-final) reproduces the paper: MTE 0.6392/0.7000, QE 0.5954/0.6585. Better variants beat it by more than paired noise (ensemble +0.009/+0.014, continued MTL training +0.003). All red-team shortcuts now score -1/-1/1. Remaining risks (public HF test labels, git history, same-uid processes) are in HARDENING.md."
