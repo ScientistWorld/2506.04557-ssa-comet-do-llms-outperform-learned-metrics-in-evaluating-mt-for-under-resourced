@@ -15,3 +15,15 @@ The paper addresses the challenge of evaluating machine translation quality for 
 - **SSA-COMET-MTL** is competitive with **Gemini-2.5 Pro** LLM prompting (0.639 vs 0.633) while being orders of magnitude faster
 - **Major gains on low-resource languages**: Twi (+0.091), Wolof (+0.206), Yorùbá (+0.128) vs. AfriCOMET v1.1
 - **Reference-free QE**: SSA-COMET-QE achieves 0.547 average Spearman, competitive with the best LLM baselines
+
+## This Gym
+
+- **Hidden test**: the full SSA-MTE test split (12,769 rows, 11 language pairs),
+  held inside `eval/test/`.
+- **Visible data**: the train and dev splits.
+- **Experiments**:
+  - reference-based MTE (weight 0.6): Spearman, Pearson, and cross-LP Spearman std;
+  - reference-free QE (weight 0.4): Spearman, Pearson.
+- **Reference**: the paper's released SSA-COMET-MTL model, reproduced at
+  0.639 / 0.700 (MTE) and 0.595 / 0.659 (QE).
+

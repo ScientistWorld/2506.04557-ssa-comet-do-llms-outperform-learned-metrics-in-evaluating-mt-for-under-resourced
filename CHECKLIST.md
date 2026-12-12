@@ -25,7 +25,7 @@ Check off items as you complete them. Order doesn't matter — work however make
 - [x] `scripts/evaluate.sh`
 - [x] `scripts/reproduce.sh`
 - [x] `scripts/download.sh` (idempotent, size comment at top)
-- [x] `scripts/baseline.sh` (if applicable)
+- [x] `scripts/baseline.sh` (not applicable: baselines are fixed rows computed by the evaluators)
 
 ## Environment
 - [x] `environment/container.def` + `environment/setup.sh`

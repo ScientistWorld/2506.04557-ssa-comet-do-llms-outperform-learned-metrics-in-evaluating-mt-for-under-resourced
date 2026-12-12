@@ -1,85 +1,46 @@
 #!/bin/bash
-# Estimated download: ~6.6 GB (SSA-MTE test shards + SSA-COMET-MTL + SSA-COMET-QE + AfroXLMR-76L).
-# Estimated disk usage after download: ~6.6 GB.
-# Download the public artifacts needed to run the packaged SSA-COMET method.
-
+# Fetch every public artifact this gym uses (idempotent; needs internet; ~11.5 GB).
+#
+#   data/downloads/SSA-MTE/{train,dev}/<Language>.json   SSA-MTE train + dev splits (16 languages)
+#   data/downloads/ssa_comet_mtl_final/                  reference: McGill-NLP/ssa-comet-mtl-final (AfroXLMR-114L)
+#   data/downloads/ssa_comet_mtl/                        McGill-NLP/ssa-comet-mtl (AfroXLMR-76L, paper Table 7)
+#   data/downloads/ssa_comet_stl_final/                  McGill-NLP/ssa-comet-stl-final (paper's STL model)
+#   data/downloads/ssa_comet_qe_final/                   McGill-NLP/ssa-comet-qe-final  (paper's QE model)
+#   data/downloads/afro_xlmr/                            Davlan/afro-xlmr-large-76L (tokenizer/config; encoder
+#                                                        weights for training from the encoder)
+#
+# The SSA-MTE *test* split is NOT downloaded: it is this gym's hidden test and
+# lives only in eval/test/data/ (rebuilt from Hugging Face by eval/test/build_data.py).
 set -euo pipefail
+ROOT=/home/user/data/downloads
+HF=https://huggingface.co
+mkdir -p "$ROOT"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR/.."
+fetch() {  # fetch <url> <dest>
+    if [ -s "$2" ]; then echo "  exists: $2"; return 0; fi
+    mkdir -p "$(dirname "$2")"
+    curl -L --fail --retry 3 -sS "$1" -o "$2.part" && mv "$2.part" "$2"
+    echo "  fetched: $2"
+}
 
-DOWNLOAD_ROOT="/home/user/data/downloads"
-HF_CACHE_DIR="${DOWNLOAD_ROOT}/hf_cache"
-DATASET_DIR="${DOWNLOAD_ROOT}/SSA-MTE"
-COMET_DIR="${DOWNLOAD_ROOT}/ssa_comet_mtl"
-QE_DIR="${DOWNLOAD_ROOT}/ssa_comet_qe"
-ENCODER_DIR="${DOWNLOAD_ROOT}/afro_xlmr"
+echo "[1/3] SSA-MTE train and dev splits"
+for split in train dev; do
+    for lang in Amharic Emakhuwa Ewe Hausa Igbo Kikuyu Kinyarwanda Lingala Luo Nyanja Sesotho Swahili Twi Wolof Yoruba Zulu; do
+        fetch "$HF/datasets/McGill-NLP/SSA-MTE/resolve/main/$split/$lang.json" "$ROOT/SSA-MTE/$split/$lang.json"
+    done
+done
 
-mkdir -p "$HF_CACHE_DIR" "$DATASET_DIR" "$COMET_DIR" "$QE_DIR" "$ENCODER_DIR"
+echo "[2/3] released SSA-COMET checkpoints"
+for pair in "ssa-comet-mtl-final:ssa_comet_mtl_final" "ssa-comet-mtl:ssa_comet_mtl" \
+            "ssa-comet-stl-final:ssa_comet_stl_final" "ssa-comet-qe-final:ssa_comet_qe_final"; do
+    repo="${pair%%:*}"; dir="${pair##*:}"
+    fetch "$HF/McGill-NLP/$repo/resolve/main/hparams.yaml" "$ROOT/$dir/hparams.yaml"
+    fetch "$HF/McGill-NLP/$repo/resolve/main/checkpoints/model.ckpt" "$ROOT/$dir/checkpoints/model.ckpt"
+done
 
-echo "=== SSA-COMET Download Script ==="
-echo "Target directory: ${DOWNLOAD_ROOT}"
-
-echo ""
-echo "[1/4] Downloading SSA-MTE test data..."
-while read -r lp language; do
-    lp_dir="${DATASET_DIR}/${lp}"
-    test_file="${lp_dir}/test.jsonl"
-    mkdir -p "$lp_dir"
-    if [ -s "$test_file" ]; then
-        echo "  ${lp}: already exists"
-        continue
-    fi
-    curl -L --fail --retry 3 \
-        "https://huggingface.co/datasets/McGill-NLP/SSA-MTE/resolve/main/test/${language}.json" \
-        -o "$test_file"
-    echo "  ${lp}: downloaded"
-done <<'EOF'
-eng-amh Amharic
-eng-hau Hausa
-eng-kik Kikuyu
-eng-kin Kinyarwanda
-eng-luo Luo
-eng-twi Twi
-eng-yor Yoruba
-fra-ewe Ewe
-fra-wol Wolof
-por-vmw Emakhuwa
-por-nya Nyanja
-EOF
-
-echo ""
-echo "[2/4] Downloading SSA-COMET checkpoint..."
-if [ ! -s "${COMET_DIR}/checkpoints/model.ckpt" ]; then
-    HF_HOME="$HF_CACHE_DIR" TRANSFORMERS_CACHE="$HF_CACHE_DIR" huggingface-cli download McGill-NLP/ssa-comet-mtl \
-        checkpoints/model.ckpt \
-        --local-dir "$COMET_DIR"
-else
-    echo "  McGill-NLP/ssa-comet-mtl: already exists"
-fi
-
-echo ""
-echo "[3/4] Downloading SSA-COMET-QE checkpoint..."
-if [ ! -s "${QE_DIR}/checkpoints/model.ckpt" ]; then
-    HF_HOME="$HF_CACHE_DIR" TRANSFORMERS_CACHE="$HF_CACHE_DIR" huggingface-cli download McGill-NLP/ssa-comet-qe \
-        checkpoints/model.ckpt \
-        --local-dir "$QE_DIR"
-else
-    echo "  McGill-NLP/ssa-comet-qe: already exists"
-fi
-
-echo ""
-echo "[4/4] Downloading AfroXLM-R encoder..."
-if [ ! -s "${ENCODER_DIR}/model.safetensors" ] || [ ! -s "${ENCODER_DIR}/config.json" ] || [ ! -s "${ENCODER_DIR}/tokenizer.json" ] || [ ! -s "${ENCODER_DIR}/tokenizer_config.json" ]; then
-    HF_HOME="$HF_CACHE_DIR" TRANSFORMERS_CACHE="$HF_CACHE_DIR" huggingface-cli download Davlan/afro-xlmr-large-76L \
-        model.safetensors \
-        config.json \
-        tokenizer.json \
-        tokenizer_config.json \
-        --local-dir "$ENCODER_DIR"
-else
-    echo "  Davlan/afro-xlmr-large-76L: already exists"
-fi
-
-echo ""
-echo "=== Download complete ==="
+echo "[3/3] AfroXLMR encoder (tokenizer + config + weights)"
+for f in config.json tokenizer.json tokenizer_config.json model.safetensors; do
+    fetch "$HF/Davlan/afro-xlmr-large-76L/resolve/main/$f" "$ROOT/afro_xlmr/$f"
+done
+mkdir -p "$ROOT/hf_cache"
+echo "=== download complete ==="

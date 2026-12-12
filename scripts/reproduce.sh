@@ -1,86 +1,41 @@
 #!/bin/bash
-# Reproduce the paper's results end-to-end.
-#
-# This script runs inside the compute container and should:
-#   1. Run baseline methods (BLEU, ChrF++) on all 11 LPs
-#   2. Run SSA-COMET MTE on all 11 LPs
-#   3. Run SSA-COMET QE on all 11 LPs
-#   4. Merge results into scoring/scores.json
-#
-# Assumes:
-#   - Container is built (environment/container.sif)
-#   - Data and models are downloaded (via scripts/download.sh)
-#   - Working directory is /home/user
-
-set -e
-
+# Reproduce the reference end to end (one GPU, ~10 minutes; data from scripts/download.sh).
+#   1. Score the released reference checkpoint (McGill-NLP/ssa-comet-mtl-final) live, as an
+#      ordinary method, on the dev split and on the hidden test.
+#   2. Check that the live scores equal the frozen reference row `ssa_comet_mtl`.
+#   3. Reference-only runs -> scoring/scores_train.json, scoring/scores_test.json, scoring/scores.json.
+# (The frozen rows themselves were built by redteam/hardening/frozen.py from the released checkpoints.)
+set -uo pipefail
 cd /home/user
+REF=/home/user/data/downloads/ssa_comet_mtl_final
+OUT=/home/user/tmp/reproduce
+mkdir -p "$OUT" checkpoints/reference_live/checkpoints
+ln -sfn "$REF/checkpoints/model.ckpt" checkpoints/reference_live/checkpoints/model.ckpt
+cp "$REF/hparams.yaml" checkpoints/reference_live/hparams.yaml
 
-echo "=========================================="
-echo "SSA-COMET Reproduction Script"
-echo "=========================================="
+bash scripts/evaluate_train.sh && cp scoring/scores_train.json "$OUT/live_dev.json"
+if [ -f eval/test/evaluate.py ]; then
+    bash scripts/evaluate_test.sh && cp scoring/scores_test.json "$OUT/live_test.json"
+fi
+rm -rf checkpoints/reference_live
 
-# Step 1: Run baselines (to separate intermediate file)
-echo ""
-echo "[1/3] Running baseline methods (BLEU + ChrF++)..."
-bash scripts/baseline.sh
+python3 - "$OUT" <<'PY'
+import json, os, sys
+ok = True
+for f in ("live_dev.json", "live_test.json"):
+    p = os.path.join(sys.argv[1], f)
+    if not os.path.exists(p):
+        continue
+    exps = json.load(open(p))["experiments"]
+    for exp, d in exps.items():
+        live, frozen = d["results"].get("reference_live"), d["results"].get("ssa_comet_mtl")
+        same = live is not None and frozen is not None and all(abs(live[k] - frozen[k]) < 1e-4 for k in frozen)
+        ok &= same
+        print(f"{f} {exp}: live={live} frozen={frozen} -> {'MATCH' if same else 'MISMATCH'}")
+print("reference reproduced" if ok else "WARNING: live reference differs from the frozen row")
+PY
 
-# Step 2: Run SSA-COMET MTE evaluation (to separate intermediate file)
-echo ""
-echo "[2/4] Running SSA-COMET MTE evaluation..."
-bash scripts/method.sh McGill-NLP/ssa-comet-mtl
-
-# Step 3: Run SSA-COMET QE evaluation
-echo ""
-echo "[3/4] Running SSA-COMET QE evaluation..."
-SSA_COMET_SCORES_OUTPUT="scoring/intermediate/comet_qe_scores.json" \
-    bash scripts/method.sh McGill-NLP/ssa-comet-qe --experiment qe
-
-# Step 4: Merge intermediate results into final scores.json
-echo ""
-echo "[4/4] Merging results..."
-python3 -c "
-import json
-import os
-
-def extract_results(path):
-    if not os.path.exists(path):
-        return {}
-    with open(path) as f:
-        payload = json.load(f)
-    return payload.get('experiments', {})
-
-baseline_file = 'scoring/intermediate/baseline_scores.json'
-comet_file = 'scoring/intermediate/comet_scores.json'
-qe_file = 'scoring/intermediate/comet_qe_scores.json'
-scores_file = 'scoring/scores.json'
-
-scores = {'experiments': {}}
-for source in [baseline_file, comet_file, qe_file]:
-    for exp_name, exp_payload in extract_results(source).items():
-        scores['experiments'].setdefault(exp_name, {'results': {}})
-        scores['experiments'][exp_name]['results'].update(exp_payload.get('results', {}))
-
-with open(scores_file, 'w') as f:
-    json.dump(scores, f, indent=2)
-
-print(f'  Written to {scores_file}')
-
-# Print summary
-print()
-print('=== Results Summary ===')
-for exp_name, exp_data in scores.get('experiments', {}).items():
-    print(f'Experiment: {exp_name}')
-    for method, results in exp_data.get('results', {}).items():
-        sr = results.get('spearman_r', 'N/A')
-        pr = results.get('pearson_r', 'N/A')
-        sr_text = f'{sr:.3f}' if isinstance(sr, (int, float)) else str(sr)
-        pr_text = f'{pr:.3f}' if isinstance(pr, (int, float)) else str(pr)
-        print(f'  {method}: Spearman={sr_text}, Pearson={pr_text}')
-"
-
-echo ""
-echo "=========================================="
-echo "Reproduction complete!"
-echo "Results: scoring/scores.json"
-echo "=========================================="
+bash scripts/evaluate_train.sh
+if [ -f eval/test/evaluate.py ]; then bash scripts/evaluate_test.sh; fi
+bash scripts/evaluate.sh
+echo "=== reproduction complete: scoring/scores_{train,test}.json, scoring/scores.json ==="

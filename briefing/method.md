@@ -4,7 +4,7 @@ How the paper approaches the problem — the SSA-COMET metric for African langua
 
 ## Key Contribution
 
-SSA-COMET (Self-Supervised Assessment COMET for African MT Evaluation) is a family of learned metrics that predict human judgments of translation quality for African languages. It uses a COMET-style regression framework with an African-centric multilingual encoder.
+SSA-COMET (COMET for Sub-Saharan African languages) is a family of learned metrics that predict human judgments of translation quality for African languages. It uses a COMET-style regression framework with an African-centric multilingual encoder.
 
 ## Approach
 
@@ -41,3 +41,19 @@ SSA-COMET (Self-Supervised Assessment COMET for African MT Evaluation) is a fami
 3. **Strong on low-resource**: Major gains on Twi, Luo, Yorùbá — languages where AfriCOMET failed
 4. **Efficient**: Evaluates each language pair in under 2 minutes vs. significant LLM API costs
 5. **Generalizes**: Outperforms AfriCOMET variants even on the AfriMTE benchmark (out-of-domain)
+
+## In This Gym
+
+- The reference row `ssa_comet_mtl` is the released `McGill-NLP/ssa-comet-mtl-final`
+  checkpoint (AfroXLMR-large-114L, MTL), run through the 3-view inference path
+  in `method/comet_infer.py`. On the full SSA-MTE test split it reproduces the
+  paper's averages:
+  - MTE Spearman/Pearson 0.6392 / 0.7000 (paper 0.639 / 0.700);
+  - QE 0.5954 / 0.6585 (paper 0.595 / 0.659).
+- The released STL, QE and 76L-encoder MTL checkpoints are fixed comparison rows.
+  They also reproduce the paper's numbers: STL 0.586, QE 0.547.
+- `method/train_mtl.py` implements the MTL training recipe on the public SSA-MTE
+  train split. The WMT data is not included, and the full 3-epoch run is not
+  repeated. Continuing training of the released checkpoint for one epoch gives a
+  small gain (+0.003 MTE Spearman). See `method/README.md`.
+

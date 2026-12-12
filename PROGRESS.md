@@ -57,3 +57,15 @@
 1. This reproduction currently evaluates the released SSA-COMET checkpoint rather than retraining from scratch on the full paper pipeline. That is sufficient for validating the released method if the checkpoint-backed evaluation reproduces the reported MTE behavior, but it does not yet cover the full training contribution.
 2. The paper describes the best SSA-COMET-MTL model with AfroXLMR-114L, while the released public `McGill-NLP/ssa-comet-mtl` artifact bundled in this workspace reports an AfroXLMR-76L base. The evaluation run therefore validates the released checkpoint faithfully, but it may not be numerically identical to the exact paper model.
 3. The next submitted job evaluates QE via the released unified `ssa-comet-mtl` checkpoint in pair-only mode, which is faithful to the paper's Table 4 protocol for MTL-QE. The separate public `ssa-comet-qe` checkpoint is referenced in `scripts/download.sh` and `scripts/reproduce.sh`, but it was not fetched locally this turn because the observed download throughput on the login node was too low to complete responsibly before submission.
+
+## Hardening iteration (2026-12-12)
+
+The gym was rebuilt around a held-out full SSA-MTE test split in `eval/test/`. It has a generic method interface (`checkpoints/<name>/predict.sh` or a COMET checkpoint), frozen paper rows, worst-value failures, and MTE + QE scoring.
+
+The earlier deviations above are superseded:
+
+- the 114L final checkpoint is now the reference and matches the paper exactly;
+- the QE checkpoint is fetched and scored.
+
+The legacy `eval/evaluate.py` path and the `redteam/common/` scripts that call it were removed or left stale. See `HARDENING.md` for before/after numbers and remaining shortcuts.
+

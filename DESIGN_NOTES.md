@@ -56,3 +56,26 @@ Both evaluators use a module-level `_model_cache` to avoid re-loading the model 
 - The core method still beats both lexical baselines on both slices, so the split preserves the paper's main ordering signal.
 - Caveat: the held-out test slice is easier than the visible train slice by about `+0.10` Spearman for all three scored methods. This is not a collapse, but it does indicate imperfect train/test calibration.
 - Coverage caveat: the train/test split currently covers only the main `ssa_mte_mte` experiment. The workspace still lacks runnable split evaluators for `ssa_mte_qe` and `ssa_mte_ablation_wmt`, because the corresponding packaged checkpoints/method variants are not present.
+
+## Hardening Redesign (2026-12-12) — supersedes the split notes above
+
+The notes above describe the older 4,406-row MT-system split. They are kept for history only.
+
+**Data roles**
+- `eval/test/` holds the full SSA-MTE test split (12,769 rows) as `data/{inputs,labels}.jsonl.gz`, with sha256 values in `data/manifest.json`. Rebuild it with `python3 eval/test/build_data.py --download`.
+- `eval/train/` scores the public dev split.
+- Each side has its own `evaluate.py`, `comet_runner.py`, `env.sh` and `frozen/`. They share no code and import nothing from `data/` or `method/`.
+
+**Methods**
+- A method is `checkpoints/<name>/predict.sh` (`<mte|qe> <in.jsonl> <out.txt>`) or `checkpoints/<name>/checkpoints/model.ckpt`.
+- Every method is scored in MTE and QE.
+- A failure gets worst values: −1 / −1 / std 1.
+
+**Fixed rows**
+- The paper rows (`ssa_comet_mtl` = reference, `ssa_comet_mtl_76l`, `ssa_comet_stl`, `ssa_comet_qe`) are frozen per-row predictions. `redteam/hardening/frozen.py` regenerates them.
+- BLEU and chrF++ are recomputed in the evaluator.
+
+**Weights**: MTE 0.6, QE 0.4. The WMT ablation is paper-only.
+
+See `HARDENING.md`.
+

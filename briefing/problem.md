@@ -18,3 +18,16 @@ A successful MT evaluation metric for African languages should:
 - Handle 10+ typologically diverse African languages including extremely low-resource ones
 - Operate in both reference-based (MTE) and reference-free (QE) settings
 - Be computationally efficient (small model, fast inference)
+
+## How It Is Measured Here
+
+A method gives one quality score per (source, translation[, reference]) item.
+The benchmark has 11 African language pairs from SSA-MTE. Scores are
+correlated with human DA z-scores per language pair, then averaged.
+
+- **Reference-based setting (MTE)**: the method sees source, translation and reference.
+- **Reference-free setting (QE)**: the method sees only source and translation.
+
+Both settings are scored on a held-out test split that the method never sees
+labels for. See `briefing/evaluation.md` for the protocol and the fixed
+comparison rows.

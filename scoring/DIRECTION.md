@@ -19,6 +19,7 @@ for low-resource African language pairs.
 - More stable behavior across language pairs instead of gains on only one easy
   subset
 - Better reference-free scoring without harming the main reference-based task
+  (both are scored; the reference-free setting carries 0.4 of the weight)
 - Better calibration or ranking quality under the same evaluation protocol
 
 ## Out of Scope

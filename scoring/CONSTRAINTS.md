@@ -12,10 +12,11 @@ translation-quality estimator rather than a different task or evaluation setup.
 - Improvements must target the metric itself, not a different downstream task.
 
 ## Data Rules
-- Use the provided SSA-MTE data layout and the same train/test role split that
-  this workspace uses.
-- Do not tune on the held-out test judgments that drive `scores.json`,
-  `scores_train.json`, or `scores_test.json`.
+- Train only on the public SSA-MTE train split (`data/downloads/SSA-MTE/train`)
+  and select models on the dev split (`data/downloads/SSA-MTE/dev`).
+- Never download, train on or tune on the SSA-MTE **test** judgments. They are
+  public on Hugging Face, but they are the hidden test (`scores_test.json`);
+  using them invalidates the run.
 - Additional public training data is allowed only if it is documented and does
   not change the evaluation protocol.
 
@@ -25,7 +26,12 @@ translation-quality estimator rather than a different task or evaluation setup.
 - Keep the reported metrics on the same scale as `scoring/reference.json`:
   Spearman correlation is the primary metric, Pearson correlation is secondary,
   and lower cross-language variability is preferred where reported.
-- The benchmark output format must remain compatible with `scoring/scores.json`.
+- A method is a directory `checkpoints/<name>/` with either a `predict.sh`
+  (`bash predict.sh <mte|qe> <in.jsonl> <out.txt>`) or a COMET checkpoint
+  (`checkpoints/model.ckpt`). Every method must answer both settings: a method
+  that fails one gets worst values there.
+- Do not edit `eval/`, the fixed rows, or the scores files. The evaluator
+  recomputes everything and overwrites the scores files.
 
 ## Resource and Tooling Limits
 - No proprietary or paid API evaluators.

@@ -60,10 +60,6 @@
         "ssa_comet_mtl_76l": {
           "type": "baseline",
           "spearman_r": 0.638
-        },
-        "ssa_comet_mtl_114l": {
-          "type": "baseline",
-          "spearman_r": 0.639
         }
       },
       "per_lp": {
@@ -135,11 +131,11 @@
         }
       },
       "_notes": {
-        "ssa_comet_mtl": "Paper Table 3 SSA-COMET-MTL (AfroXLMR-114L encoder). In the gym this row is the released checkpoint chosen as reference (see HARDENING.md).",
-        "ssa_comet_mtl_76l": "Paper Table 7, SSA-COMET-MTL on AfroXLMR-76L, w/o excluded languages (Spearman only).",
-        "ssa_comet_mtl_114l": "Paper Table 7, SSA-COMET-MTL on AfroXLMR-114L, w/o excluded languages (= Table 3).",
-        "ssa_comet_stl": "Paper Table 3 SSA-COMET-STL (single-task, reference-based).",
-        "scale": "Same test split and protocol as the paper; training in this gym has no WMT non-African data (paper Table 6 'w/o WMT' setting)."
+        "ssa_comet_mtl": "Paper Table 3 SSA-COMET-MTL (AfroXLMR-114L encoder). Gym reference = the released checkpoint McGill-NLP/ssa-comet-mtl-final (AfroXLMR-114L), scored from frozen per-row predictions in eval/test/frozen/.",
+        "ssa_comet_mtl_76l": "Paper Table 7, SSA-COMET-MTL on AfroXLMR-76L w/o excluded languages (Spearman only). Gym row = released checkpoint McGill-NLP/ssa-comet-mtl.",
+        "ssa_comet_stl": "Paper Table 3 SSA-COMET-STL. Gym row = released McGill-NLP/ssa-comet-stl-final.",
+        "scale": "Same test split and protocol as the paper; training in this gym has no WMT non-African data (paper Table 6 'w/o WMT' setting).",
+        "not_run": "comet22, africomet_stl and africomet_mtl are paper numbers only (not run in this gym)."
       }
     },
     "ssa_mte_qe": {
@@ -173,12 +169,16 @@
           "type": "baseline",
           "spearman_r": 0.49,
           "pearson_r": 0.542
+        },
+        "ssa_comet_mtl_76l": {
+          "type": "baseline"
         }
       },
       "_notes": {
         "ssa_comet_mtl": "Paper Table 4 'SSA-COMET-MTL' column: the unified MTL model with the reference input dropped at inference.",
-        "ssa_comet_qe": "Paper Table 4 SSA-COMET-QE: dedicated reference-free model.",
-        "africomet_mtl": "Paper Table 4 AfriCOMETv1.1-MTL in QE mode (not run in this gym)."
+        "ssa_comet_qe": "Paper Table 4 SSA-COMET-QE. Gym row = released McGill-NLP/ssa-comet-qe-final.",
+        "africomet_mtl": "Paper Table 4 AfriCOMETv1.1-MTL in QE mode (not run in this gym).",
+        "ssa_comet_mtl_76l": "Released McGill-NLP/ssa-comet-mtl (AfroXLMR-76L) in QE mode; the paper reports no QE number for it."
       }
     }
   },

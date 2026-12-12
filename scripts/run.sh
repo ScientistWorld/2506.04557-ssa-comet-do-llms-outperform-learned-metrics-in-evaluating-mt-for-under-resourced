@@ -1,6 +1,6 @@
 #!/bin/bash
-# Current job: the hardening job (frozen paper rows, reference runs, variants,
-# shortcuts, noise analysis).  See redteam/hardening/run_hardening.sh.
+# Default job: reproduce the reference end to end (see scripts/reproduce.sh).
+# The hardening job of iteration 11 is redteam/hardening/run_hardening.sh.
 set -uo pipefail
 cd /home/user
-bash /home/user/redteam/hardening/run_hardening.sh
+bash /home/user/scripts/reproduce.sh

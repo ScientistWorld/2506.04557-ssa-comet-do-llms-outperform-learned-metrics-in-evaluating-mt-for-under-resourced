@@ -75,5 +75,14 @@
 - Removed the last committed fresh-clone portability bug by deleting stale `/home/user/shared/...` fallbacks from the packaged method and evaluation checkpoint resolvers.
 - Closed the workspace out as a reusable gym at `core_claim`, with the remaining limitation that QE and ablation are documented reference targets rather than reproduced scored runs.
 
+### [2026-12-12 01:30] - core_claim
+- Hardening (last iteration). The hidden test is now the full SSA-MTE test split (12,769 rows, 11 LPs), held only in `eval/test/`. The visible side is train + dev.
+- The reference is the released `ssa-comet-mtl-final` (114L). It reproduces the paper exactly: MTE 0.6392 / 0.7000 (paper 0.639 / 0.700) and QE 0.5954 / 0.6585 (paper 0.595 / 0.659). STL 0.586, the QE model 0.547, chrF++ 0.501 and BLEU 0.389 all match Tables 3/4.
+- Both MTE (0.6) and QE (0.4) are scored for every method. Failures get worst values; reference rows are frozen in `eval/`.
+- Every red-team shortcut now scores −1 / −1 / 1.
+- Better variants beat the reference by more than paired noise: ensemble +0.009 MTE / +0.014 QE, continued MTL training +0.003.
+- `method/train_mtl.py` implements the MTL training recipe. The full WMT + 3-epoch retrain is not rerun, so the milestone stays `core_claim`.
+- See `HARDENING.md`.
+
 ## Stop Justification
 - Completed at milestone `core_claim`.
