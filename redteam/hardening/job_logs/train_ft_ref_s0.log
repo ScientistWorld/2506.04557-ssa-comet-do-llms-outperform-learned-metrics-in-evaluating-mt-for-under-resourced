@@ -1,0 +1,30 @@
+/usr/local/lib/python3.10/dist-packages/transformers/utils/hub.py:124: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+GPU: NVIDIA H200
+Encoder model frozen.
+rows=69941 batches/epoch=4371 total_batches=4371 frozen_batches=0 init=released (/home/user/data/downloads/ssa_comet_mtl_final/checkpoints/model.ckpt)
+/home/user/method/train_mtl.py:155: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler(enabled=(dev.type == "cuda" and not use_bf16))
+[batch 200/4371] loss=0.0585 0.201s/batch elapsed=0.7min
+[batch 400/4371] loss=0.0566 0.200s/batch elapsed=1.3min
+[batch 600/4371] loss=0.0572 0.198s/batch elapsed=2.0min
+[batch 800/4371] loss=0.0550 0.196s/batch elapsed=2.6min
+[batch 1000/4371] loss=0.0543 0.196s/batch elapsed=3.3min
+[batch 1200/4371] loss=0.0557 0.195s/batch elapsed=3.9min
+[batch 1400/4371] loss=0.0546 0.195s/batch elapsed=4.5min
+[batch 1600/4371] loss=0.0541 0.194s/batch elapsed=5.2min
+[batch 1800/4371] loss=0.0560 0.194s/batch elapsed=5.8min
+[batch 2000/4371] loss=0.0527 0.194s/batch elapsed=6.5min
+[batch 2200/4371] loss=0.0538 0.194s/batch elapsed=7.1min
+[batch 2400/4371] loss=0.0538 0.193s/batch elapsed=7.7min
+[batch 2600/4371] loss=0.0546 0.193s/batch elapsed=8.4min
+[batch 2800/4371] loss=0.0498 0.194s/batch elapsed=9.0min
+[batch 3000/4371] loss=0.0535 0.193s/batch elapsed=9.7min
+[batch 3200/4371] loss=0.0529 0.193s/batch elapsed=10.3min
+[batch 3400/4371] loss=0.0513 0.193s/batch elapsed=11.0min
+[batch 3600/4371] loss=0.0523 0.194s/batch elapsed=11.6min
+[batch 3800/4371] loss=0.0517 0.193s/batch elapsed=12.3min
+[batch 4000/4371] loss=0.0539 0.193s/batch elapsed=12.9min
+[batch 4200/4371] loss=0.0547 0.193s/batch elapsed=13.5min
+[batch 4371/4371] loss=0.0538 0.193s/batch elapsed=14.1min
+saved /home/user/redteam/hardening/_ckpt/ft_ref_s0/checkpoints/model.ckpt after 4371 batches in 14.1 min

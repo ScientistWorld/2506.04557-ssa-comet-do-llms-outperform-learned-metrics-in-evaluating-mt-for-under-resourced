@@ -1,0 +1,31 @@
+/usr/local/lib/python3.10/dist-packages/transformers/utils/hub.py:124: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+GPU: NVIDIA H200
+Encoder model frozen.
+rows=69941 batches/epoch=4371 total_batches=4371 frozen_batches=1311 init=encoder (/home/user/data/downloads/ssa_comet_mtl_final/checkpoints/model.ckpt)
+/home/user/method/train_mtl.py:155: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler(enabled=(dev.type == "cuda" and not use_bf16))
+[batch 200/4371] loss=0.1281 0.082s/batch elapsed=0.3min
+[batch 400/4371] loss=0.0947 0.082s/batch elapsed=0.5min
+[batch 600/4371] loss=0.0935 0.081s/batch elapsed=0.8min
+[batch 800/4371] loss=0.0928 0.081s/batch elapsed=1.1min
+[batch 1000/4371] loss=0.0954 0.080s/batch elapsed=1.3min
+[batch 1200/4371] loss=0.0877 0.080s/batch elapsed=1.6min
+[batch 1311] unfreezing encoder
+[batch 1400/4371] loss=0.0869 0.088s/batch elapsed=2.1min
+[batch 1600/4371] loss=0.0831 0.101s/batch elapsed=2.7min
+[batch 1800/4371] loss=0.0885 0.111s/batch elapsed=3.3min
+[batch 2000/4371] loss=0.0802 0.119s/batch elapsed=4.0min
+[batch 2200/4371] loss=0.0808 0.126s/batch elapsed=4.6min
+[batch 2400/4371] loss=0.0794 0.131s/batch elapsed=5.2min
+[batch 2600/4371] loss=0.0838 0.135s/batch elapsed=5.9min
+[batch 2800/4371] loss=0.0731 0.140s/batch elapsed=6.5min
+[batch 3000/4371] loss=0.0779 0.143s/batch elapsed=7.2min
+[batch 3200/4371] loss=0.0740 0.146s/batch elapsed=7.8min
+[batch 3400/4371] loss=0.0726 0.149s/batch elapsed=8.4min
+[batch 3600/4371] loss=0.0741 0.151s/batch elapsed=9.1min
+[batch 3800/4371] loss=0.0758 0.153s/batch elapsed=9.7min
+[batch 4000/4371] loss=0.0742 0.155s/batch elapsed=10.3min
+[batch 4200/4371] loss=0.0740 0.156s/batch elapsed=10.9min
+[batch 4371/4371] loss=0.0716 0.158s/batch elapsed=11.5min
+saved /home/user/redteam/hardening/_ckpt/scratch_1ep_s0/checkpoints/model.ckpt after 4371 batches in 11.5 min

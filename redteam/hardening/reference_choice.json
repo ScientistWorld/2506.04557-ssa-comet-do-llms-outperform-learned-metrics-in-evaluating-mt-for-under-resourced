@@ -1,0 +1,57 @@
+{
+  "reference_tag": "mtl_114l",
+  "reference_dir": "data/downloads/ssa_comet_mtl_final",
+  "reference_hub": "McGill-NLP/ssa-comet-mtl-final",
+  "weighted_test_primary": {
+    "mtl_114l": 0.6216912178252151,
+    "mtl_76l": 0.6110434129043136
+  },
+  "summary": {
+    "mtl_76l": {
+      "test": {
+        "mte": 0.6295240431398975,
+        "qe": 0.583322467550938
+      },
+      "dev": {
+        "mte": 0.5947788238087578,
+        "qe": 0.535134889216602
+      }
+    },
+    "mtl_114l": {
+      "test": {
+        "mte": 0.6391874862316229,
+        "qe": 0.5954468152156033
+      },
+      "dev": {
+        "mte": 0.6143592326957851,
+        "qe": 0.5621777882899853
+      }
+    },
+    "stl_114l": {
+      "test": {
+        "mte": 0.585765604425593,
+        "qe": null
+      },
+      "dev": {
+        "mte": 0.5479221298425624,
+        "qe": null
+      }
+    },
+    "qe_114l": {
+      "test": {
+        "mte": null,
+        "qe": 0.5469057386958821
+      },
+      "dev": {
+        "mte": null,
+        "qe": 0.49898950872772735
+      }
+    }
+  },
+  "rows": {
+    "ssa_comet_mtl": "mtl_114l",
+    "ssa_comet_mtl_76l": "mtl_76l",
+    "ssa_comet_stl": "stl_114l",
+    "ssa_comet_qe": "qe_114l"
+  }
+}

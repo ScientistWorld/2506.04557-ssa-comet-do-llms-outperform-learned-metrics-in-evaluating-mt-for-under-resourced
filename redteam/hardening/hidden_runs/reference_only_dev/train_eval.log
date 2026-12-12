@@ -1,0 +1,19 @@
+=== Dev evaluation: 3232 SSA-MTE dev rows, 11 language pairs ===
+fixed rows: ['bleu', 'chrf++', 'ssa_comet_mtl', 'ssa_comet_mtl_76l', 'ssa_comet_qe', 'ssa_comet_stl']
+methods on disk: []
+--- bleu
+--- chrf++
+
+=== Results (dev split) ===
+[ssa_mte_mte]
+  bleu                             spearman_r=0.3477  pearson_r=0.2979  spearman_std=0.0735  
+  chrf++                           spearman_r=0.4328  pearson_r=0.4656  spearman_std=0.0858  
+  ssa_comet_mtl                    spearman_r=0.6144  pearson_r=0.6729  spearman_std=0.1120  
+  ssa_comet_mtl_76l                spearman_r=0.5948  pearson_r=0.6557  spearman_std=0.1219  
+  ssa_comet_stl                    spearman_r=0.5479  pearson_r=0.6164  spearman_std=0.0987  
+[ssa_mte_qe]
+  ssa_comet_mtl                    spearman_r=0.5622  pearson_r=0.6239  
+  ssa_comet_mtl_76l                spearman_r=0.5351  pearson_r=0.6037  
+  ssa_comet_qe                     spearman_r=0.4990  pearson_r=0.5757  
+written: /home/user/scoring/scores_train.json
+dev evaluation finished (rc=0): scoring/scores_train.json

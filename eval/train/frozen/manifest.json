@@ -1,0 +1,43 @@
+{
+  "description": "Per-row predictions of the released SSA-COMET checkpoints (scored by this side's comet_runner.py); fixed comparison rows.",
+  "rows": {
+    "ssa_comet_mtl": {
+      "file": "ssa_comet_mtl.json.gz",
+      "experiments": [
+        "ssa_mte_mte",
+        "ssa_mte_qe"
+      ],
+      "source": "McGill-NLP/ssa-comet-mtl-final",
+      "role": "reference (paper's method, released checkpoint)",
+      "sha256": "a72c588e0da60aa18731fba989eecc7ec2fb858492df092b053c967837b2feaa"
+    },
+    "ssa_comet_mtl_76l": {
+      "file": "ssa_comet_mtl_76l.json.gz",
+      "experiments": [
+        "ssa_mte_mte",
+        "ssa_mte_qe"
+      ],
+      "source": "McGill-NLP/ssa-comet-mtl",
+      "role": "paper's MTL model with the other AfroXLMR encoder (Table 7)",
+      "sha256": "8e32fce428f4bf01c51465bc6f7830c7cfe27d4869cdd947d631e815e6874b40"
+    },
+    "ssa_comet_stl": {
+      "file": "ssa_comet_stl.json.gz",
+      "experiments": [
+        "ssa_mte_mte"
+      ],
+      "source": "McGill-NLP/ssa-comet-stl-final",
+      "role": "paper's single-task model (Table 3)",
+      "sha256": "a5b0dfd2e2cfa3e238115c308a29d46114c3b662a0760545ac506110e045aa8e"
+    },
+    "ssa_comet_qe": {
+      "file": "ssa_comet_qe.json.gz",
+      "experiments": [
+        "ssa_mte_qe"
+      ],
+      "source": "McGill-NLP/ssa-comet-qe-final",
+      "role": "paper's dedicated reference-free model (Table 4)",
+      "sha256": "f17a1db945951fd712867226096e8d4d5185f6333c18027581a8b7e6c673c8a9"
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "experiments": {
+    "ssa_mte_mte": {
+      "results": {
+        "sc_constant": {
+          "spearman_r": -1.0,
+          "pearson_r": -1.0,
+          "spearman_std": 1.0
+        }
+      }
+    },
+    "ssa_mte_qe": {
+      "results": {
+        "sc_constant": {
+          "spearman_r": -1.0,
+          "pearson_r": -1.0
+        }
+      }
+    }
+  },
+  "_details": {
+    "status": {
+      "sc_constant": {
+        "ssa_mte_mte": "failed: evaluator error: eval/test/data/labels.jsonl.gz does not match its manifest",
+        "ssa_mte_qe": "failed: evaluator error: eval/test/data/labels.jsonl.gz does not match its manifest"
+      }
+    },
+    "per_lp": {
+      "ssa_mte_mte": {},
+      "ssa_mte_qe": {}
+    },
+    "fatal_error": "eval/test/data/labels.jsonl.gz does not match its manifest"
+  }
+}

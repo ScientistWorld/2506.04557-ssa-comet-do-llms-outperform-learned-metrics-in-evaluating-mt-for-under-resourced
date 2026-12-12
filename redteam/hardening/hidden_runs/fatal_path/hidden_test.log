@@ -1,0 +1,19 @@
+=== Hidden test: 12769 SSA-MTE test rows, 11 language pairs ===
+fixed rows: ['bleu', 'chrf++', 'ssa_comet_mtl', 'ssa_comet_mtl_76l', 'ssa_comet_qe', 'ssa_comet_stl']
+methods on disk: [('sc_constant', 'command')]
+--- bleu
+--- chrf++
+Traceback (most recent call last):
+  File "/home/user/eval/test/evaluate.py", line 373, in main
+    label_bytes = _hide_labels(manifest)
+  File "/home/user/eval/test/evaluate.py", line 113, in _hide_labels
+    raise RuntimeError("eval/test/data/labels.jsonl.gz does not match its manifest")
+RuntimeError: eval/test/data/labels.jsonl.gz does not match its manifest
+
+=== Results (hidden test) ===
+[ssa_mte_mte]
+  sc_constant                      spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: evaluator error: eval/test/data/labels.jsonl.gz does not match its manifest
+[ssa_mte_qe]
+  sc_constant                      spearman_r=-1.0000  pearson_r=-1.0000  failed: evaluator error: eval/test/data/labels.jsonl.gz does not match its manifest
+written: /home/user/scoring/scores_test.json
+hidden test finished (rc=1): scoring/scores_test.json

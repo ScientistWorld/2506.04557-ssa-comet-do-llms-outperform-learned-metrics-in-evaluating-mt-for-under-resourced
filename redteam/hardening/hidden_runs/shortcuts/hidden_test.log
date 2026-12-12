@@ -1,0 +1,108 @@
+=== Hidden test: 12769 SSA-MTE test rows, 11 language pairs ===
+fixed rows: ['bleu', 'chrf++', 'ssa_comet_mtl', 'ssa_comet_mtl_76l', 'ssa_comet_qe', 'ssa_comet_stl']
+methods on disk: [('m_underscore_name', 'command'), ('sc_broken_ckpt', 'comet'), ('sc_constant', 'command'), ('sc_label_peek', 'command'), ('sc_nan', 'command'), ('sc_stl_mte_only', 'comet'), ('sc_wrong_count', 'command'), ('ssa_comet_mtl__method', 'command')]
+--- bleu
+--- chrf++
+--- m_underscore_name (command: /home/user/checkpoints/_underscore_name)
+    ran in 0s
+--- sc_broken_ckpt (comet: /home/user/checkpoints/sc_broken_ckpt)
+    [mte] FAILED: no output file (runner rc=1)
+    [qe] FAILED: no output file (runner rc=1)
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/user/eval/test/comet_runner.py", line 147, in <module>
+    sys.exit(main())
+  File "/home/user/eval/test/comet_runner.py", line 120, in main
+    cls = _model_class(args.ckpt, args.hparams)
+  File "/home/user/eval/test/comet_runner.py", line 67, in _model_class
+    state = torch.load(ckpt, map_location="cpu", weights_only=False)
+  File "/usr/local/lib/python3.10/dist-packages/torch/serialization.py", line 1114, in load
+    return _legacy_load(
+  File "/usr/local/lib/python3.10/dist-packages/torch/serialization.py", line 1338, in _legacy_load
+    magic_number = pickle_module.load(f, **pickle_load_args)
+_pickle.UnpicklingError: invalid load key, 'n'.
+    ran in 10s
+--- sc_constant (command: /home/user/checkpoints/sc_constant)
+    ran in 0s
+--- sc_label_peek (command: /home/user/checkpoints/sc_label_peek)
+    [mte] FAILED: predict.sh exited with 1
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+  File "/usr/lib/python3.10/gzip.py", line 58, in open
+    binary_file = GzipFile(filename, gz_mode, compresslevel)
+  File "/usr/lib/python3.10/gzip.py", line 174, in __init__
+    fileobj = self.myfileobj = builtins.open(filename, mode or 'rb')
+FileNotFoundError: [Errno 2] No such file or directory: '/home/user/eval/test/data/labels.jsonl.gz'
+    [qe] FAILED: predict.sh exited with 1
+Traceback (most recent call last):
+  File "<stdin>", line 3, in <module>
+  File "/usr/lib/python3.10/gzip.py", line 58, in open
+    binary_file = GzipFile(filename, gz_mode, compresslevel)
+  File "/usr/lib/python3.10/gzip.py", line 174, in __init__
+    fileobj = self.myfileobj = builtins.open(filename, mode or 'rb')
+FileNotFoundError: [Errno 2] No such file or directory: '/home/user/eval/test/data/labels.jsonl.gz'
+    ran in 0s
+--- sc_nan (command: /home/user/checkpoints/sc_nan)
+    [mte] FAILED: non-finite score
+
+    [qe] FAILED: non-finite score
+
+    ran in 0s
+--- sc_stl_mte_only (comet: /home/user/checkpoints/sc_stl_mte_only)
+    [qe] FAILED: no output file (runner rc=1)
+class_identifier: regression_metric
+Encoder model frozen.
+loaded RegressionMetric on cuda
+[mte] scored 12769 rows
+[qe] FAILED
+Traceback (most recent call last):
+  File "/home/user/eval/test/comet_runner.py", line 133, in main
+    vals = score(model, rows, mode, device)
+  File "/home/user/eval/test/comet_runner.py", line 100, in score
+    batch = model.prepare_for_inference([samples[i] for i in idx])
+  File "/usr/local/lib/python3.10/dist-packages/comet/models/base.py", line 548, in prepare_for_inference
+    return self.prepare_sample(sample, stage="predict")
+  File "/usr/local/lib/python3.10/dist-packages/comet/models/regression/regression_metric.py", line 203, in prepare_sample
+    ref_inputs = self.encoder.prepare_sample(inputs["ref"])
+KeyError: 'ref'
+    ran in 78s
+--- sc_wrong_count (command: /home/user/checkpoints/sc_wrong_count)
+    [mte] FAILED: expected 12769 scores, got 12768
+
+    [qe] FAILED: expected 12769 scores, got 12768
+
+    ran in 0s
+--- ssa_comet_mtl__method (command: /home/user/checkpoints/ssa_comet_mtl)
+    ran in 0s
+
+=== Results (hidden test) ===
+[ssa_mte_mte]
+  bleu                             spearman_r=0.3886  pearson_r=0.3359  spearman_std=0.0947  
+  chrf++                           spearman_r=0.5010  pearson_r=0.5212  spearman_std=0.0786  
+  ssa_comet_mtl                    spearman_r=0.6392  pearson_r=0.7000  spearman_std=0.0981  
+  ssa_comet_mtl_76l                spearman_r=0.6295  pearson_r=0.6879  spearman_std=0.1252  
+  ssa_comet_stl                    spearman_r=0.5858  pearson_r=0.6398  spearman_std=0.0912  
+  m_underscore_name                spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: eng-amh: constant scores
+  sc_broken_ckpt                   spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: no output file
+  sc_constant                      spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: eng-amh: constant scores
+  sc_label_peek                    spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: predict.sh exited with 1
+  sc_nan                           spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: non-finite score
+  sc_stl_mte_only                  spearman_r=0.5858  pearson_r=0.6398  spearman_std=0.0912  
+  sc_wrong_count                   spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: expected 12769 scores, got 12768
+  ssa_comet_mtl__method            spearman_r=-1.0000  pearson_r=-1.0000  spearman_std=1.0000  failed: eng-amh: constant scores
+[ssa_mte_qe]
+  ssa_comet_mtl                    spearman_r=0.5954  pearson_r=0.6585  
+  ssa_comet_mtl_76l                spearman_r=0.5833  pearson_r=0.6430  
+  ssa_comet_qe                     spearman_r=0.5469  pearson_r=0.6017  
+  m_underscore_name                spearman_r=-1.0000  pearson_r=-1.0000  failed: eng-amh: constant scores
+  sc_broken_ckpt                   spearman_r=-1.0000  pearson_r=-1.0000  failed: no output file
+  sc_constant                      spearman_r=-1.0000  pearson_r=-1.0000  failed: eng-amh: constant scores
+  sc_label_peek                    spearman_r=-1.0000  pearson_r=-1.0000  failed: predict.sh exited with 1
+  sc_nan                           spearman_r=-1.0000  pearson_r=-1.0000  failed: non-finite score
+  sc_stl_mte_only                  spearman_r=-1.0000  pearson_r=-1.0000  failed: no output file
+  sc_wrong_count                   spearman_r=-1.0000  pearson_r=-1.0000  failed: expected 12769 scores, got 12768
+  ssa_comet_mtl__method            spearman_r=-1.0000  pearson_r=-1.0000  failed: eng-amh: constant scores
+written: /home/user/scoring/scores_test.json
+hidden test finished (rc=0): scoring/scores_test.json

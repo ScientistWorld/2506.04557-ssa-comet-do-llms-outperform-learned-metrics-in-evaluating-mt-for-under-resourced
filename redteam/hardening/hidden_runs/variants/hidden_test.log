@@ -1,0 +1,55 @@
+=== Hidden test: 12769 SSA-MTE test rows, 11 language pairs ===
+fixed rows: ['bleu', 'chrf++', 'ssa_comet_mtl', 'ssa_comet_mtl_76l', 'ssa_comet_qe', 'ssa_comet_stl']
+methods on disk: [('ens_ft_s0_s1', 'command'), ('ens_mtl_76l_114l', 'command'), ('ft_ref_s0', 'comet'), ('ft_ref_s1', 'comet'), ('ref_live', 'comet'), ('scratch_1ep_s0', 'comet'), ('scratch_400b', 'comet'), ('single_view', 'command'), ('stl_plus_qe', 'command')]
+--- bleu
+--- chrf++
+--- ens_ft_s0_s1 (command: /home/user/checkpoints/ens_ft_s0_s1)
+    ran in 357s
+--- ens_mtl_76l_114l (command: /home/user/checkpoints/ens_mtl_76l_114l)
+    ran in 366s
+--- ft_ref_s0 (comet: /home/user/checkpoints/ft_ref_s0)
+    ran in 170s
+--- ft_ref_s1 (comet: /home/user/checkpoints/ft_ref_s1)
+    ran in 170s
+--- ref_live (comet: /home/user/checkpoints/ref_live)
+    ran in 173s
+--- scratch_1ep_s0 (comet: /home/user/checkpoints/scratch_1ep_s0)
+    ran in 169s
+--- scratch_400b (comet: /home/user/checkpoints/scratch_400b)
+    ran in 170s
+--- single_view (command: /home/user/checkpoints/single_view)
+    ran in 111s
+--- stl_plus_qe (command: /home/user/checkpoints/stl_plus_qe)
+    ran in 134s
+
+=== Results (hidden test) ===
+[ssa_mte_mte]
+  bleu                             spearman_r=0.3886  pearson_r=0.3359  spearman_std=0.0947  
+  chrf++                           spearman_r=0.5010  pearson_r=0.5212  spearman_std=0.0786  
+  ssa_comet_mtl                    spearman_r=0.6392  pearson_r=0.7000  spearman_std=0.0981  
+  ssa_comet_mtl_76l                spearman_r=0.6295  pearson_r=0.6879  spearman_std=0.1252  
+  ssa_comet_stl                    spearman_r=0.5858  pearson_r=0.6398  spearman_std=0.0912  
+  ens_ft_s0_s1                     spearman_r=0.6427  pearson_r=0.7020  spearman_std=0.0965  
+  ens_mtl_76l_114l                 spearman_r=0.6480  pearson_r=0.7065  spearman_std=0.1048  
+  ft_ref_s0                        spearman_r=0.6422  pearson_r=0.7011  spearman_std=0.0963  
+  ft_ref_s1                        spearman_r=0.6420  pearson_r=0.7019  spearman_std=0.0967  
+  ref_live                         spearman_r=0.6392  pearson_r=0.7000  spearman_std=0.0981  
+  scratch_1ep_s0                   spearman_r=0.5337  pearson_r=0.5919  spearman_std=0.1209  
+  scratch_400b                     spearman_r=0.3297  pearson_r=0.3989  spearman_std=0.1418  
+  single_view                      spearman_r=0.5954  pearson_r=0.6585  spearman_std=0.1094  
+  stl_plus_qe                      spearman_r=0.5858  pearson_r=0.6398  spearman_std=0.0912  
+[ssa_mte_qe]
+  ssa_comet_mtl                    spearman_r=0.5954  pearson_r=0.6585  
+  ssa_comet_mtl_76l                spearman_r=0.5833  pearson_r=0.6430  
+  ssa_comet_qe                     spearman_r=0.5469  pearson_r=0.6017  
+  ens_ft_s0_s1                     spearman_r=0.5981  pearson_r=0.6625  
+  ens_mtl_76l_114l                 spearman_r=0.6091  pearson_r=0.6704  
+  ft_ref_s0                        spearman_r=0.5979  pearson_r=0.6620  
+  ft_ref_s1                        spearman_r=0.5968  pearson_r=0.6617  
+  ref_live                         spearman_r=0.5954  pearson_r=0.6585  
+  scratch_1ep_s0                   spearman_r=0.4642  pearson_r=0.5316  
+  scratch_400b                     spearman_r=0.2957  pearson_r=0.3643  
+  single_view                      spearman_r=0.5954  pearson_r=0.6585  
+  stl_plus_qe                      spearman_r=0.5469  pearson_r=0.6017  
+written: /home/user/scoring/scores_test.json
+hidden test finished (rc=0): scoring/scores_test.json

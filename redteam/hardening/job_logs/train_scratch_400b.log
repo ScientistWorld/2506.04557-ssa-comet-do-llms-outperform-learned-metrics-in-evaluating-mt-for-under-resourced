@@ -1,0 +1,10 @@
+/usr/local/lib/python3.10/dist-packages/transformers/utils/hub.py:124: FutureWarning: Using `TRANSFORMERS_CACHE` is deprecated and will be removed in v5 of Transformers. Use `HF_HOME` instead.
+  warnings.warn(
+GPU: NVIDIA H200
+Encoder model frozen.
+rows=69941 batches/epoch=4371 total_batches=400 frozen_batches=1311 init=encoder (/home/user/data/downloads/ssa_comet_mtl_final/checkpoints/model.ckpt)
+/home/user/method/train_mtl.py:155: FutureWarning: `torch.cuda.amp.GradScaler(args...)` is deprecated. Please use `torch.amp.GradScaler('cuda', args...)` instead.
+  scaler = torch.cuda.amp.GradScaler(enabled=(dev.type == "cuda" and not use_bf16))
+[batch 200/400] loss=0.1281 0.081s/batch elapsed=0.3min
+[batch 400/400] loss=0.0947 0.082s/batch elapsed=0.5min
+saved /home/user/redteam/hardening/_ckpt/scratch_400b/checkpoints/model.ckpt after 400 batches in 0.6 min
